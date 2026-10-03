@@ -1,0 +1,41 @@
+.section {
+  display: grid;
+  gap: var(--space-6);
+  scroll-margin-top: 5rem;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 42rem;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 1.5rem;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--gradient-accent);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.01em;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-4);
+}

@@ -1,0 +1,75 @@
+import { Link, NavLink, Outlet } from 'react-router'
+import { site } from '@/content/site'
+import styles from './RootLayout.module.css'
+
+const navItems = [
+  { to: '/', label: 'Inicio', end: true },
+  { to: '/about', label: 'Sobre mí', end: false },
+]
+
+export default function RootLayout() {
+  return (
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <div className={`${styles.container} ${styles.headerInner}`}>
+          <Link to="/" className={styles.brand}>
+            AlgomathNotebook
+          </Link>
+
+          <nav aria-label="Navegación principal">
+            <ul className={styles.navList}>
+              {navItems.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      isActive
+                        ? `${styles.navLink} ${styles.navLinkActive}`
+                        : styles.navLink
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+
+      <main className={styles.main}>
+        <div className={styles.container}>
+          <Outlet />
+        </div>
+      </main>
+
+      <footer className={styles.footer}>
+        <div className={`${styles.container} ${styles.footerGrid}`}>
+          <div className={styles.footerBrand}>
+            <p className={styles.footerName}>{site.name}</p>
+            <p className={styles.footerText}>{site.tagline}</p>
+          </div>
+
+          <nav aria-label="Navegación secundaria">
+            <ul className={styles.footerNav}>
+              {navItems.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} className={styles.footerLink}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+
+        <div className={styles.container}>
+          <p className={styles.footerLegal}>
+            © {new Date().getFullYear()} {site.name}
+          </p>
+        </div>
+      </footer>
+    </div>
+  )
+}

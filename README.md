@@ -1,78 +1,267 @@
-# React + TypeScript + Vite
+# AlgomathNotebook — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicación cliente de AlgomathNotebook, construida con **React 19** y **Vite 8**
+sobre TypeScript.
 
-Currently, two official plugins are available:
+Este repositorio contiene únicamente el frontend. El backend vive en un
+repositorio aparte (`algomath-back`) y los dos se comunican solo por API HTTP.
+Aquí no hay base de datos, ni servidor, ni reglas de negocio: de eso se ocupa
+el otro repositorio. El diseño global del proyecto está en `PROJECT.md`, en el
+directorio padre.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
+
+## Requisitos
+
+```text
+Node.js 22 o superior
+npm 10 o superior
+```
+
+## Puesta en marcha
+
+```bash
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173.
+
+El frontend se levanta por su cuenta. El backend es un proceso independiente
+en otro repositorio: mientras no esté corriendo, las pantallas que necesiten
+datos de la API no cargarán, pero el resto de la aplicación funciona igual.
+
+## Scripts
+
+```bash
+npm run dev         servidor de desarrollo con HMR
+npm run build       typecheck + build de producción en dist/
+npm run preview     sirve dist/ para comprobar el build
+npm run lint        eslint
+npm run typecheck   tsc -b
+```
+
+## Estructura de carpetas
+
+```text
+src/
+├── main.tsx              punto de entrada; monta React en #root
+├── App.tsx               monta el RouterProvider
+├── index.css             reset + design tokens (único CSS global)
+│
+├── app/                  infraestructura, no componentes
+│   └── router.tsx        todas las rutas declaradas aquí
+│
+├── layouts/              layouts reutilizables entre páginas
+│   └── RootLayout/       envuelve a las páginas (header, footer, Outlet)
+│
+├── components/           componentes reutilizables por varias páginas
+│   ├── Button/
+│   │   ├── Button.tsx
+│   │   └── Button.module.css
+│   └── Section/
+│
+├── pages/                una carpeta por página
+│   ├── Home/             Intro privado en Home/components/
+│   │   ├── Home.tsx
+│   │   ├── Home.module.css
+│   │   └── components/
+│   │       └── Intro/
+│   │           ├── Intro.tsx
+│   │           └── Intro.module.css
+│   ├── About/            Hero, Bio, Experience, TechStack,
+│   │   │                    Certifications y Contact privados
+│   │   ├── About.tsx
+│   │   ├── About.module.css
+│   │   └── components/
+│   │       ├── Hero/
+│   │       ├── Bio/
+│   │       ├── Experience/
+│   │       ├── TechStack/
+│   │       ├── Certifications/
+│   │       └── Contact/
+│   └── NotFound/         página 404, sin componentes privados
+│
+└── content/              datos escritos en código, sin base de datos
+    ├── portfolio.ts      contenido del portfolio
+    └── site.ts           nombre, tagline e intro del sitio
+```
+
+Tres niveles, con una regla clara entre ellos:
+
+```text
+components/     reutilizable por cualquier página
+layouts/        estructura que envuelve páginas
+pages/X/components/   privado de la página X
+```
+
+Las carpetas `components/`, `content/` y `pages/<Página>/components/` se crean
+con un `.gitkeep` para que Git las versione aunque estén vacías. Ese archivo
+se borra en cuanto la carpeta recibe su primer componente de verdad.
+
+---
+
+# Convenciones
+
+## Componentes y aislamiento
+
+Un componente por archivo, y el archivo se llama como el componente. Cada
+componente vive en su propia carpeta junto a su `.module.css`.
+
+Las páginas son **carpetas cerradas**. Todo lo que una página usa y nadie más
+necesita, vive dentro de `pages/<Página>/components/`:
+
+```text
+src/pages/About/
+├── About.tsx
+├── About.module.css
+└── components/        <- privados de About
+    ├── Hero/
+    ├── Bio/
+    └── TechStack/
+```
+
+**Regla dura:** un componente dentro de `pages/<Página>/components/` no se
+importa desde ninguna otra página. Si otra página lo necesita, se mueve a
+`src/components/`. Cualquier import que atraviese esa frontera desde fuera de
+su página es un error de arquitectura, no una excepción.
+
+Los componentes reutilizables viven en `src/components/`, y los layouts en
+`src/layouts/`. Un layout es un componente reutilizable más: también lleva su
+carpeta y su `.module.css`.
+
+## Estilos: solo CSS Modules
+
+```text
+src/index.css           ÚNICO archivo de estilos globales.
+                        Contiene solo reset y design tokens.
+                        Nunca crece con reglas de componentes.
+```
+
+Todo lo demás va en un módulo. Nada de estilos globales repartidos, nada de
+frameworks de estilos.
+
+Cada componente y cada página tiene su `<Nombre>.module.css` en su propia
+carpeta, junto al `.tsx`:
+
+```tsx
+import styles from './Hero.module.css'
+
+export default function Hero() {
+  return (
+    <section className={styles.hero}>
+      <h1 className={styles.title}>Hola</h1>
+    </section>
+  )
+}
+```
+
+```css
+/* Hero.module.css */
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.title {
+  font-size: var(--font-size-2xl);
+}
+```
+
+Prohibido:
+
+```text
+style={{ ... }} en línea       salvo valores que se calculan en tiempo de ejecución
+CSS global nuevo               cualquier archivo .css que no sea *.module.css
+Selector global en un módulo   un módulo solo aplica a su propio componente
+Framework de estilos           no hay Tailwind, styled-components ni emotion,
+                               y no se añaden
+```
+
+Todo valor de color, espaciado, radio o tipografía sale de un token `--*` de
+`src/index.css`. Nunca un valor suelto:
+
+```css
+/* bien */    gap: var(--space-4);      color: var(--color-text-muted);
+/* mal */    gap: 16px;                color: #65656f;
+```
+
+Las clases se nombran en camelCase y describen el elemento o el bloque, sin
+prefijos ni métodos de framework:
+
+```text
+styles.headerInner      sí
+styles.algomath-header  no
+styles.button-primary   no
+```
+
+## Reutilización
+
+```text
+No se copia código.              Si dos páginas necesitan lo mismo, se extrae.
+Un solo consumidor, no se extrae.  Se queda dentro de la página.
+La señal es el segundo consumidor, no la sensación de que "podría" servir.
+```
+
+La señal práctica para extraer un componente son dos: un segundo import desde
+otra página, o un `.module.css` casi idéntico repetido en varios sitios.
+
+Cuando se extrae, se mueve a `src/components/` con su carpeta y su módulo, y
+queda disponible para todas las páginas. **No** se deja en un sitio y se
+importa de allí: eso rompe el aislamiento.
+
+Los componentes reciben datos por props y no llaman a la API por su cuenta.
+El acceso a datos vive en la capa de la página, no dentro de un componente
+reutilizable.
+
+## Rutas
+
+Todas las rutas se declaran en `src/app/router.tsx`. Las páginas no registran
+rutas ni importan el router.
+
+Rutas ya definidas:
+
+```text
+/       Home
+/about  About (Sobre mí)
+/*      NotFound (404)
+```
+
+Cualquier ruta no declarada cae en `NotFound`. Para añadir una página: se crea
+su carpeta en `pages/`, se declara su ruta en `router.tsx` y se añade el enlace
+de navegación en el layout.
+
+## Imports y tipos
+
+```text
+Sin barrels             sin index.ts que reexporte. Nada de import { Hero } de '...'.
+Alias @/                @/ apunta a src/. Para cruzar carpetas, alias;
+                        dentro de la misma carpeta, ruta relativa.
+                        import Section from '@/components/Section/Section'
+import type             los tipos siempre con import type, porque
+                        verbatimModuleSyntax está activo
+strict: true            activo en tsconfig.app.json. Sin any implícito.
+```
+
+El alias se configura en dos sitios: `tsconfig.app.json`
+(`paths: { "@/*": ["./src/*"] }`, sin `baseUrl`, deprecado en TS6) y
+`vite.config.ts` (`resolve.alias` con `fileURLToPath(new URL('./src', import.meta.url))`).
+
+Los tipos de las respuestas de la API se declaran en el frontend, siguiendo el
+contrato. No se importa código ni tipos del backend: la separación entre
+repositorios es total.
 
 ## React Compiler
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+El compilador de React está activo en `vite.config.ts` mediante el plugin de
+Babel. Los componentes no deben declarar su estado "para que se memorice": el
+compilador ya lo hace. Como referencia, `npm run build` es más lento con esto
+activo.
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+## ESLint
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+`eslint.config.js` usa la configuración recommended de JavaScript,
+TypeScript, React Hooks y React Refresh. Los plugins de reglas con
+conocimiento de tipos (`recommendedTypeChecked`) no están activos: no hacen
+falta mientras el build ya ejecuta `tsc -b` antes de empaquetar.
