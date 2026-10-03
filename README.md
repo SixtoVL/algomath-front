@@ -59,6 +59,7 @@ src/
 │   ├── Button/
 │   │   ├── Button.tsx
 │   │   └── Button.module.css
+│   ├── ThemeToggle/
 │   └── Section/
 │
 ├── pages/                una carpeta por página

@@ -9,6 +9,22 @@
       name="description"
       content="Portfolio y knowledge base de apuntes de matemáticas."
     />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('algomath-theme')
+          var theme =
+            stored === 'dark' || stored === 'light'
+              ? stored
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+          document.documentElement.setAttribute('data-theme', theme)
+        } catch (error) {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

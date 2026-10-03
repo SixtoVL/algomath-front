@@ -86,6 +86,47 @@
 
   /* Movimiento */
   --transition: 160ms ease;
+
+  color-scheme: light;
+}
+
+/* ---------- Tema oscuro ---------- */
+[data-theme='dark'] {
+  --color-bg: #0a1428;
+  --color-surface: #0f1d33;
+  --color-surface-raised: #16263f;
+  --color-border: #1e2f4b;
+  --color-border-strong: #2c425f;
+
+  --color-text: #e8eef7;
+  --color-text-muted: #9db0cc;
+  --color-text-inverse: #ffffff;
+
+  --color-accent: #60a5fa;
+  --color-accent-hover: #93c5fd;
+  --color-accent-deep: #1e40af;
+  --color-accent-subtle: #16294a;
+  --color-accent-border: #2b4a73;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 6px 20px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.5);
+
+  --gradient-hero: radial-gradient(
+    48rem 26rem at 75% -15%,
+    rgb(96 165 250 / 0.14),
+    transparent 65%
+  );
+  --gradient-accent: linear-gradient(
+    135deg,
+    #3b82f6 0%,
+    #6366f1 55%,
+    #1e40af 100%
+  );
+
+  --glass-bg: rgb(10 20 40 / 0.75);
+
+  color-scheme: dark;
 }
 
 /* ---------- Reset ---------- */

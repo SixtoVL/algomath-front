@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router'
+import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import { site } from '@/content/site'
 import styles from './RootLayout.module.css'
 
@@ -16,25 +17,29 @@ export default function RootLayout() {
             AlgomathNotebook
           </Link>
 
-          <nav aria-label="Navegación principal">
-            <ul className={styles.navList}>
-              {navItems.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) =>
-                      isActive
-                        ? `${styles.navLink} ${styles.navLinkActive}`
-                        : styles.navLink
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <div className={styles.headerActions}>
+            <nav aria-label="Navegación principal">
+              <ul className={styles.navList}>
+                {navItems.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        isActive
+                          ? `${styles.navLink} ${styles.navLinkActive}`
+                          : styles.navLink
+                      }
+                    >
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
