@@ -1,0 +1,74 @@
+.page {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-8) 0 var(--space-16);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 28rem);
+  padding: var(--space-8);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.eyebrow {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  color: var(--color-text-muted);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.input:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.submit {
+  padding: var(--space-3) var(--space-6);
+  font-weight: 600;
+  color: var(--color-text-inverse);
+  background: var(--gradient-accent);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  cursor: not-allowed;
+  opacity: 0.6;
+}

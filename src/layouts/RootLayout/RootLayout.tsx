@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router'
+import Button from '@/components/Button/Button'
 import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import { site } from '@/content/site'
 import styles from './RootLayout.module.css'
@@ -6,6 +7,7 @@ import styles from './RootLayout.module.css'
 const navItems = [
   { to: '/', label: 'Inicio', end: true },
   { to: '/about', label: 'Sobre mí', end: false },
+  { to: '/cursos', label: 'Cursos', end: false },
 ]
 
 export default function RootLayout() {
@@ -38,6 +40,9 @@ export default function RootLayout() {
               </ul>
             </nav>
 
+            <Button to="/login" variant="primary" size="sm">
+              Iniciar sesión
+            </Button>
             <ThemeToggle />
           </div>
         </div>

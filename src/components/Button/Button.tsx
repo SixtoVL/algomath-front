@@ -6,6 +6,7 @@ interface ButtonProps {
   to?: string
   href?: string
   variant?: 'primary' | 'secondary'
+  size?: 'md' | 'sm'
   disabled?: boolean
   children: ReactNode
 }
@@ -14,12 +15,14 @@ export default function Button({
   to,
   href,
   variant = 'primary',
+  size = 'md',
   disabled = false,
   children,
 }: ButtonProps) {
-  const className = `${styles.button} ${
-    variant === 'primary' ? styles.primary : styles.secondary
-  }`
+  const className =
+    `${styles.button} ` +
+    `${variant === 'primary' ? styles.primary : styles.secondary} ` +
+    `${size === 'sm' ? styles.small : ''}`
 
   if (disabled || (!to && !href)) {
     return (

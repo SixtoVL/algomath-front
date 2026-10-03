@@ -57,22 +57,34 @@ src/
 │
 ├── components/           componentes reutilizables por varias páginas
 │   ├── Button/
-│   │   ├── Button.tsx
-│   │   └── Button.module.css
+│   │   ├── Button.tsx      variantes primary/secondary, tamaños md/sm
+│   │   └── Button.module.css   to (router), href (anchor) o disabled
+│   ├── CourseCard/         tarjeta de curso (Home + Courses)
+│   ├── MarkdownRenderer/   pipeline Markdown+LaTeX+código (solo detalle)
 │   ├── ThemeToggle/
 │   └── Section/
 │
 ├── pages/                una carpeta por página
-│   ├── Home/             Intro y NoteCards privados
+│   ├── Home/             Intro y CourseCards privados
 │   │   ├── Home.tsx
 │   │   ├── Home.module.css
 │   │   └── components/
 │   │       ├── Intro/
 │   │       │   ├── Intro.tsx
 │   │       │   └── Intro.module.css
-│   │       └── NoteCards/
+│   │       └── CourseCards/
 │   ├── About/            Hero, Bio, Experience, TechStack,
 │   │   │                    Certifications y Contact privados
+│   ├── Courses/          listado /cursos (reutiliza CourseCard)
+│   │   ├── Courses.tsx
+│   │   └── Courses.module.css
+│   ├── CourseDetail/     detalle /cursos/:slug (carga diferida)
+│   │   ├── CourseDetail.tsx
+│   │   ├── CourseDetail.module.css
+│   │   └── components/   Syllabus, CourseAside y PrevNext privados
+│   ├── Login/            formulario deshabilitado sin backend
+│   │   ├── Login.tsx
+│   │   └── Login.module.css
 │   │   ├── About.tsx
 │   │   ├── About.module.css
 │   │   └── components/
@@ -87,7 +99,7 @@ src/
 └── content/              datos escritos en código, sin base de datos
     ├── portfolio.ts      contenido del portfolio
     ├── site.ts           nombre, tagline e intro del sitio
-    └── notes.ts          apuntes de ejemplo para las cards
+    └── courses.ts        cursos de ejemplo para las cards
 ```
 
 Tres niveles, con una regla clara entre ellos:
@@ -226,9 +238,12 @@ rutas ni importan el router.
 Rutas ya definidas:
 
 ```text
-/       Home
-/about  About (Sobre mí)
-/*      NotFound (404)
+/        Home
+/about   About (Sobre mí)
+/cursos  Courses (listado de cursos)
+/cursos/:slug CourseDetail (temario + contenido, lazy)
+/login   Login (formulario deshabilitado sin backend)
+/*       NotFound (404)
 ```
 
 Cualquier ruta no declarada cae en `NotFound`. Para añadir una página: se crea

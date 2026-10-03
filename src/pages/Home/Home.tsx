@@ -1,7 +1,7 @@
-import { notes } from '@/content/notes'
+import { courses } from '@/content/courses'
 import { site } from '@/content/site'
+import CourseCards from './components/CourseCards/CourseCards'
 import Intro from './components/Intro/Intro'
-import NoteCards from './components/NoteCards/NoteCards'
 import styles from './Home.module.css'
 
 export default function Home() {
@@ -10,7 +10,7 @@ export default function Home() {
       <Intro site={site} />
 
       <div className={styles.sections}>
-        <NoteCards notes={notes} />
+        <CourseCards courses={courses} />
       </div>
     </div>
   )
