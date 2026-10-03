@@ -63,13 +63,14 @@ src/
 │   └── Section/
 │
 ├── pages/                una carpeta por página
-│   ├── Home/             Intro privado en Home/components/
+│   ├── Home/             Intro y NoteCards privados
 │   │   ├── Home.tsx
 │   │   ├── Home.module.css
 │   │   └── components/
-│   │       └── Intro/
-│   │           ├── Intro.tsx
-│   │           └── Intro.module.css
+│   │       ├── Intro/
+│   │       │   ├── Intro.tsx
+│   │       │   └── Intro.module.css
+│   │       └── NoteCards/
 │   ├── About/            Hero, Bio, Experience, TechStack,
 │   │   │                    Certifications y Contact privados
 │   │   ├── About.tsx
@@ -85,7 +86,8 @@ src/
 │
 └── content/              datos escritos en código, sin base de datos
     ├── portfolio.ts      contenido del portfolio
-    └── site.ts           nombre, tagline e intro del sitio
+    ├── site.ts           nombre, tagline e intro del sitio
+    └── notes.ts          apuntes de ejemplo para las cards
 ```
 
 Tres niveles, con una regla clara entre ellos:
