@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import AdminRow from '@/components/AdminRow/AdminRow'
+import AdminSkeleton from '@/components/AdminSkeleton/AdminSkeleton'
 import Button from '@/components/Button/Button'
 import { BACKEND_PENDING, getAdminSubjects } from '@/lib/adminApi'
 import styles from './Subjects.module.css'
@@ -23,9 +24,7 @@ export default function Subjects() {
       />
 
       {subjectsQuery.isPending ? (
-        <p className={styles.status} role="status">
-          Cargando materias…
-        </p>
+        <AdminSkeleton variant="rows" count={3} />
       ) : subjectsQuery.isError || !subjectsQuery.data ? (
         <p className={styles.status} role="alert">
           No se pudieron cargar las materias.

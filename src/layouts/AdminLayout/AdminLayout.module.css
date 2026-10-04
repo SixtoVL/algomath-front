@@ -1,3 +1,8 @@
+.page {
+  display: grid;
+  gap: var(--space-6);
+}
+
 .shell {
   display: grid;
   gap: var(--space-8);
@@ -11,12 +16,6 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-}
-
-.brand {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  text-decoration: none;
 }
 
 .title {

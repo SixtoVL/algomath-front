@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet } from 'react-router'
+import AdminTopbar from '@/components/AdminTopbar/AdminTopbar'
 import styles from './AdminLayout.module.css'
 
 const adminNav = [
@@ -11,12 +12,11 @@ const adminNav = [
 
 export default function AdminLayout() {
   return (
-    <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <Link to="/" className={styles.brand}>
-          ← Volver al sitio
-        </Link>
-        <p className={styles.title}>Administración</p>
+    <div className={styles.page}>
+      <AdminTopbar />
+      <div className={styles.shell}>
+        <aside className={styles.sidebar}>
+          <p className={styles.title}>Administración</p>
         <nav aria-label="Navegación de administración">
           <ul className={styles.navList}>
             {adminNav.map((item) => (
@@ -40,6 +40,7 @@ export default function AdminLayout() {
 
       <div className={styles.main}>
         <Outlet />
+      </div>
       </div>
     </div>
   )

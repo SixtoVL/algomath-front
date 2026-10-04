@@ -56,6 +56,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Dashboard /> },
           { path: 'cursos', element: <CourseList /> },
+          { path: 'cursos/nuevo', element: <CourseEditor /> },
           { path: 'cursos/:slug', element: <CourseEditor /> },
           { path: 'materias', element: <Subjects /> },
           { path: 'imagenes', element: <Files /> },

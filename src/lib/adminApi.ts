@@ -91,6 +91,8 @@ const MOCK_USERS: AdminUser[] = [
   { id: 1, email: 'angel.sixtovl@gmail.com', name: 'Angel Sixto', role: 'ADMIN', status: 'ACTIVE' },
 ]
 
+const MOCK_TAGS = ['límites', 'derivadas', 'integrales', 'vectores', 'matrices']
+
 function delay<T>(value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), 150))
 }
@@ -120,6 +122,10 @@ export function getAdminUsers(): Promise<AdminUser[]> {
 
 export function getAdminInvitations(): Promise<AdminInvitation[]> {
   return delay([])
+}
+
+export function getAdminTags(): Promise<string[]> {
+  return delay(MOCK_TAGS)
 }
 
 export const BACKEND_PENDING = 'Disponible cuando exista el backend.'

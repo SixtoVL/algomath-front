@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import AdminRow from '@/components/AdminRow/AdminRow'
+import AdminSkeleton from '@/components/AdminSkeleton/AdminSkeleton'
 import Button from '@/components/Button/Button'
+import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import { BACKEND_PENDING, getAdminInvitations, getAdminUsers } from '@/lib/adminApi'
 import styles from './Users.module.css'
 
@@ -37,9 +39,7 @@ export default function Users() {
       />
 
       {usersQuery.isPending ? (
-        <p className={styles.status} role="status">
-          Cargando usuarios…
-        </p>
+        <AdminSkeleton variant="rows" count={2} />
       ) : usersQuery.isError || !usersQuery.data ? (
         <p className={styles.status} role="alert">
           No se pudieron cargar los usuarios.
@@ -51,7 +51,11 @@ export default function Users() {
               key={user.id}
               title={user.name}
               meta={`${user.email} · ${user.role}`}
-              action={<span className={styles.badge}>{user.status}</span>}
+              action={
+                <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>
+                  {user.status === 'ACTIVE' ? 'Activo' : 'Deshabilitado'}
+                </StatusBadge>
+              }
             />
           ))}
         </ul>
@@ -59,9 +63,7 @@ export default function Users() {
 
       <h2 className={styles.subtitle}>Invitaciones vigentes</h2>
       {invitationsQuery.isPending ? (
-        <p className={styles.status} role="status">
-          Cargando invitaciones…
-        </p>
+        <AdminSkeleton variant="rows" count={1} />
       ) : invitationsQuery.data && invitationsQuery.data.length > 0 ? (
         <ul className={styles.list}>
           {invitationsQuery.data.map((invitation) => (

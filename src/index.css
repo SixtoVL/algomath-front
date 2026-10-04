@@ -27,6 +27,18 @@
   --color-danger-bg: #fef2f2;
   --color-danger-border: #fecaca;
 
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+
+  --color-warning: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  --color-info: #1d4ed8;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #bfdbfe;
+
   /* Tipografía */
   --font-sans: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
@@ -115,6 +127,18 @@
   --color-danger: #fca5a5;
   --color-danger-bg: #2a1418;
   --color-danger-border: #7f2d35;
+
+  --color-success: #4ade80;
+  --color-success-bg: #0f2a1a;
+  --color-success-border: #1f5c38;
+
+  --color-warning: #fbbf24;
+  --color-warning-bg: #2b2111;
+  --color-warning-border: #7a5c1e;
+
+  --color-info: #93c5fd;
+  --color-info-bg: #14294a;
+  --color-info-border: #2b4a73;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 6px 20px rgb(0 0 0 / 0.45);

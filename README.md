@@ -55,13 +55,16 @@ src/
 │
 ├── layouts/              layouts reutilizables entre páginas
 │   └── RootLayout/       envuelve a las páginas (header, footer, Outlet)
-│   └── AdminLayout/      sidebar del admin (solo /admin)
+│   └── AdminLayout/      AdminTopbar + sidebar del admin (solo /admin)
 │
 ├── components/           componentes reutilizables por varias páginas
 │   ├── Button/             variantes primary/secondary, tamaños md/sm
 │   │                     to (router), href (anchor), external, onClick o disabled
 │   ├── AdminPageHeader/  título + acciones (todo el admin)
 │   ├── AdminRow/         fila-tarjeta con título, meta y acción (listas admin)
+│   ├── AdminTopbar/      marca + ThemeToggle + UserMenu (solo /admin)
+│   ├── AdminSkeleton/    filas y tarjetas fantasma (estados de carga admin)
+│   ├── StatusBadge/      badge por tono: neutral/success/warning/danger/info
 │   ├── UserMenu/         sesión en navbar: login o nombre + menú
 │   ├── CourseCard/         tarjeta de curso (Home + Courses + Related)
 │   ├── MarkdownPreview/   pipeline Markdown+LaTeX+código (lazy, solo editor)
