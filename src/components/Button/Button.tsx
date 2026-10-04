@@ -6,9 +6,11 @@ interface ButtonProps {
   to?: string
   href?: string
   external?: boolean
+  onClick?: () => void
   variant?: 'primary' | 'secondary'
   size?: 'md' | 'sm'
   disabled?: boolean
+  title?: string
   children: ReactNode
 }
 
@@ -16,9 +18,11 @@ export default function Button({
   to,
   href,
   external = false,
+  onClick,
   variant = 'primary',
   size = 'md',
   disabled = false,
+  title,
   children,
 }: ButtonProps) {
   const className =
@@ -26,9 +30,17 @@ export default function Button({
     `${variant === 'primary' ? styles.primary : styles.secondary} ` +
     `${size === 'sm' ? styles.small : ''}`
 
+  if (onClick && !disabled) {
+    return (
+      <button type="button" className={className} onClick={onClick} title={title}>
+        {children}
+      </button>
+    )
+  }
+
   if (disabled || (!to && !href)) {
     return (
-      <span className={`${className} ${styles.disabled}`} aria-disabled="true">
+      <span className={`${className} ${styles.disabled}`} aria-disabled="true" title={title}>
         {children}
       </span>
     )
@@ -37,20 +49,20 @@ export default function Button({
   if (href) {
     if (external) {
       return (
-        <a href={href} className={className} target="_blank" rel="noreferrer">
+        <a href={href} className={className} target="_blank" rel="noreferrer" title={title}>
           {children}
         </a>
       )
     }
     return (
-      <a href={href} className={className}>
+      <a href={href} className={className} title={title}>
         {children}
       </a>
     )
   }
 
   return (
-    <Link to={to ?? '/'} className={className}>
+    <Link to={to ?? '/'} className={className} title={title}>
       {children}
     </Link>
   )

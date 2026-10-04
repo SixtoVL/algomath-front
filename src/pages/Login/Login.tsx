@@ -19,7 +19,7 @@ export default function Login() {
 
   if (session.isSuccess) {
     const from =
-      (location.state as { from?: string } | null)?.from ?? '/about'
+      (location.state as { from?: string } | null)?.from ?? '/cursos'
     return <Navigate to={from} replace />
   }
 
@@ -31,7 +31,7 @@ export default function Login() {
       await login({ email: email.trim(), password })
       await queryClient.invalidateQueries({ queryKey: ['session'] })
       const from =
-        (location.state as { from?: string } | null)?.from ?? '/about'
+        (location.state as { from?: string } | null)?.from ?? '/cursos'
       navigate(from, { replace: true })
     } catch (err) {
       setError(

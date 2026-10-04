@@ -34,3 +34,17 @@ export function RequireAdmin() {
 
   return <Outlet />
 }
+
+export function RequireAnon() {
+  const session = useSession()
+
+  if (session.isPending) {
+    return <p role="status">Verificando sesión…</p>
+  }
+
+  if (session.isSuccess) {
+    return <Navigate to="/cursos" replace />
+  }
+
+  return <Outlet />
+}

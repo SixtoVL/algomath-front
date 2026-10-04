@@ -23,12 +23,20 @@ export function logout(): Promise<{ ok: boolean }> {
   return api.post('/api/auth/logout')
 }
 
+export function updateProfile(input: {
+  name?: string
+  avatar?: string
+}): Promise<{ user: SessionUser }> {
+  return api.patch('/api/users/me', input)
+}
+
 export function useSession() {
   return useQuery({
     queryKey: ['session'],
     queryFn: getSession,
     retry: false,
     staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   })
 }
 

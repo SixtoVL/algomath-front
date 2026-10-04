@@ -55,10 +55,16 @@ src/
 │
 ├── layouts/              layouts reutilizables entre páginas
 │   └── RootLayout/       envuelve a las páginas (header, footer, Outlet)
+│   └── AdminLayout/      sidebar del admin (solo /admin)
 │
 ├── components/           componentes reutilizables por varias páginas
 │   ├── Button/             variantes primary/secondary, tamaños md/sm
+│   │                     to (router), href (anchor), external, onClick o disabled
+│   ├── AdminPageHeader/  título + acciones (todo el admin)
+│   ├── AdminRow/         fila-tarjeta con título, meta y acción (listas admin)
+│   ├── UserMenu/         sesión en navbar: login o nombre + menú
 │   ├── CourseCard/         tarjeta de curso (Home + Courses + Related)
+│   ├── MarkdownPreview/   pipeline Markdown+LaTeX+código (lazy, solo editor)
 │   ├── ThemeToggle/        sol/luna con persistencia
 │   └── Section/            sección con eyebrow + título
 │
@@ -69,21 +75,21 @@ src/
 │   ├── Courses/          listado /cursos desde la API (reutiliza CourseCard)
 │   ├── CourseDetail/     detalle /cursos/:slug (PrevNext privado)
 │   ├── Login/            login real contra /api/auth/login
+│   ├── Profile/          /perfil bajo RequireAuth (nombre + avatar URL)
+│   ├── Admin/            /admin bajo RequireAdmin (mocks hasta M5-back)
+│   │                     Dashboard, CourseList, CourseEditor (lazy),
+│   │                     Subjects, Files y Users privados
 │   └── NotFound/         página 404, sin componentes privados
 │
 ├── lib/                  cliente API y lógica compartida
 │   ├── api.ts            fetch tipado con cookies y ApiError
 │   ├── auth.ts           login/sesión/logout + useSession
-│   └── coursesApi.ts     tipos y fetchers de /api/courses y /api/subjects
+│   ├── coursesApi.ts     tipos y fetchers de /api/courses y /api/subjects
+│   └── adminApi.ts       contrato del CMS (mocks; fetch real en M5-back)
 │
 └── content/              datos estáticos en código (portfolio, sitio, planes)
     ├── portfolio.ts      perfil, stack, experiencia, proyectos, contacto
     ├── site.ts           nombre, tagline e intro del sitio
-    └── plans.ts          planes con CTA a WhatsApp (sin pasarela)
-```
-    ├── portfolio.ts      contenido del portfolio
-    ├── site.ts           nombre, tagline e intro del sitio
-    ├── courses.ts        cursos de ejemplo para las cards
     └── plans.ts          planes con CTA a WhatsApp (sin pasarela)
 ```
 
@@ -137,7 +143,9 @@ marketing (`Intro`, `Plans`) siguen en `content/` local: no necesitan backend.
 ## Rutas protegidas
 
 `src/app/guards.tsx` expone `RequireAuth` (redirige a `/login` si
-`GET /api/auth/me` da 401) y `RequireAdmin` (además exige rol ADMIN).
+`GET /api/auth/me` da 401), `RequireAdmin` (además exige rol ADMIN) y
+`RequireAnon` (redirige a `/cursos` si hay sesión: `/` y `/about` son solo
+para visitantes).
 La sesión vive en cookies httpOnly: el front nunca toca tokens.
 
 **Regla dura:** un componente dentro de `pages/<Página>/components/` no se
@@ -196,6 +204,8 @@ CSS global nuevo               cualquier archivo .css que no sea *.module.css
 Selector global en un módulo   un módulo solo aplica a su propio componente
 Framework de estilos           no hay Tailwind, styled-components ni emotion,
                                y no se añaden
+Botones propios en admin       el admin usa Button, AdminPageHeader y AdminRow;
+                               nada de .primary/.plain locales
 ```
 
 Todo valor de color, espaciado, radio o tipografía sale de un token `--*` de
@@ -246,7 +256,8 @@ Rutas ya definidas:
 /about   About (Sobre mí)
 /cursos  Courses (listado de cursos)
 /cursos/:slug CourseDetail (contenido HTML sanitizado + relacionados)
-/login   Login (formulario deshabilitado sin backend)
+/login   Login (real, contra /api/auth/login)
+/perfil  Profile (requiere sesión; nombre + avatar URL temporal)
 /*       NotFound (404)
 ```
 
