@@ -73,8 +73,8 @@ src/
 │   │       │   ├── Intro.tsx
 │   │       │   └── Intro.module.css
 │   │       └── CourseCards/
-│   ├── About/            Hero, Bio, Experience, TechStack,
-│   │   │                    Certifications y Contact privados
+│   ├── About/            Hero, Bio, Experience, Projects,
+│   │   │                    TechStack, Certifications y Contact privados
 │   ├── Courses/          listado /cursos (reutiliza CourseCard)
 │   │   ├── Courses.tsx
 │   │   └── Courses.module.css
@@ -91,9 +91,13 @@ src/
 │   │       ├── Hero/
 │   │       ├── Bio/
 │   │       ├── Experience/
+│   │       ├── Projects/
 │   │       ├── TechStack/
 │   │       ├── Certifications/
 │   │       └── Contact/
+│
+├── lib/                  lógica pura sin React
+│   └── filterCourses.ts  búsqueda + filtro de nivel
 │   └── NotFound/         página 404, sin componentes privados
 │
 └── content/              datos escritos en código, sin base de datos

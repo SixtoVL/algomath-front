@@ -36,12 +36,21 @@ export interface Contact {
   location: string
 }
 
+export interface Project {
+  name: string
+  description: string
+  technologies: string[]
+  repo?: string
+  demo?: string
+}
+
 export interface Portfolio {
   profile: Profile
   technologies: Technology[]
   experience: Experience[]
   education: Education
   certifications: string[]
+  projects: Project[]
   contact: Contact
 }
 
@@ -113,4 +122,24 @@ export const portfolio: Portfolio = {
     phone: '+52 55 2402 9287',
     location: 'Ciudad de México',
   },
+  projects: [
+    {
+      name: 'API de integración empresarial',
+      description:
+        'API REST para integrar sistemas internos: automatización de procesos, consultas a bases relacionales y despliegues en EC2.',
+      technologies: ['Node.js', 'Express', 'MySQL', 'AWS'],
+    },
+    {
+      name: 'Automatización en Salesforce',
+      description:
+        'Soluciones con Apex, Lightning Web Components y Flows para procesamiento de información y mantenimiento correctivo.',
+      technologies: ['Apex', 'LWC', 'SOQL', 'Flows'],
+    },
+    {
+      name: 'AlgomathNotebook',
+      description:
+        'Este sitio: portfolio y base de cursos con modo oscuro, renderizado de LaTeX y resaltado de código.',
+      technologies: ['React', 'TypeScript', 'Vite', 'CSS Modules'],
+    },
+  ],
 }

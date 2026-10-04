@@ -4,12 +4,20 @@ import Certifications from './components/Certifications/Certifications'
 import Contact from './components/Contact/Contact'
 import Experience from './components/Experience/Experience'
 import Hero from './components/Hero/Hero'
+import Projects from './components/Projects/Projects'
 import TechStack from './components/TechStack/TechStack'
 import styles from './About.module.css'
 
 export default function About() {
-  const { profile, technologies, experience, education, certifications, contact } =
-    portfolio
+  const {
+    profile,
+    technologies,
+    experience,
+    education,
+    certifications,
+    projects,
+    contact,
+  } = portfolio
 
   return (
     <div className={styles.page}>
@@ -18,6 +26,7 @@ export default function About() {
       <div className={styles.sections}>
         <Bio eyebrow="Sobre mí" title="Quién soy" text={profile.summary} />
         <Experience experience={experience} />
+        <Projects projects={projects} />
         <TechStack technologies={technologies} />
         <Certifications education={education} certifications={certifications} />
         <Contact contact={contact} />
