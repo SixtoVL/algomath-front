@@ -1,10 +1,14 @@
 import { Link } from 'react-router'
-import type { Course } from '@/content/courses'
 import styles from './PrevNext.module.css'
 
+export interface NeighborLink {
+  slug: string
+  title: string
+}
+
 interface PrevNextProps {
-  prev?: Course
-  next?: Course
+  prev?: NeighborLink | null
+  next?: NeighborLink | null
 }
 
 export default function PrevNext({ prev, next }: PrevNextProps) {

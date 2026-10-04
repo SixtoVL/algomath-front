@@ -1,30 +1,71 @@
+import { useQuery } from '@tanstack/react-query'
+import DOMPurify from 'dompurify'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
-import MarkdownRenderer from '@/components/MarkdownRenderer/MarkdownRenderer'
+import CourseCard from '@/components/CourseCard/CourseCard'
 import Section from '@/components/Section/Section'
-import { courses } from '@/content/courses'
+import { ApiError } from '@/lib/api'
+import { getCourse, getCourseNeighbors, getRelatedCourses } from '@/lib/coursesApi'
+import { portfolio } from '@/content/portfolio'
 import NotFound from '@/pages/NotFound/NotFound'
-import CourseAside from './components/CourseAside/CourseAside'
 import PrevNext from './components/PrevNext/PrevNext'
-import Syllabus from './components/Syllabus/Syllabus'
 import styles from './CourseDetail.module.css'
 
 export default function CourseDetail() {
-  const { slug } = useParams()
-  const index = courses.findIndex((course) => course.slug === slug)
-  const course = index >= 0 ? courses[index] : undefined
+  const { slug = '' } = useParams()
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [slug])
 
-  if (!course) {
-    return <NotFound />
+  const detailQuery = useQuery({
+    queryKey: ['course', slug],
+    queryFn: () => getCourse(slug),
+    retry: false,
+  })
+
+  const neighborsQuery = useQuery({
+    queryKey: ['course-neighbors', slug],
+    queryFn: () => getCourseNeighbors(slug),
+    enabled: detailQuery.isSuccess,
+    retry: false,
+  })
+
+  const relatedQuery = useQuery({
+    queryKey: ['course-related', slug],
+    queryFn: () => getRelatedCourses(slug),
+    enabled: detailQuery.isSuccess,
+    retry: false,
+  })
+
+  if (detailQuery.isPending) {
+    return (
+      <p className={styles.status} role="status">
+        Cargando curso…
+      </p>
+    )
   }
 
-  const prev = index > 0 ? courses[index - 1] : undefined
-  const next = index < courses.length - 1 ? courses[index + 1] : undefined
+  if (detailQuery.isError) {
+    if (detailQuery.error instanceof ApiError && detailQuery.error.status === 404) {
+      return <NotFound />
+    }
+    return (
+      <div className={styles.error} role="alert">
+        <p className={styles.errorTitle}>No se pudo cargar el curso</p>
+        <button
+          type="button"
+          className={styles.retryButton}
+          onClick={() => detailQuery.refetch()}
+        >
+          Reintentar
+        </button>
+      </div>
+    )
+  }
+
+  const course = detailQuery.data.course
 
   return (
     <div className={styles.page}>
@@ -50,44 +91,86 @@ export default function CourseDetail() {
         <div className={styles.main}>
           <header className={styles.header}>
             <p className={styles.badges}>
-              <span className={styles.badge}>{course.level}</span>
-              <span className={styles.badgeMuted}>
-                {course.topics.length} temas
-              </span>
+              {course.subject ? (
+                <span className={styles.badge}>{course.subject}</span>
+              ) : null}
+              {course.topic ? (
+                <span className={styles.badgeMuted}>{course.topic}</span>
+              ) : null}
             </p>
             <h1 className={styles.title}>{course.title}</h1>
-            <p className={styles.lead}>{course.excerpt}</p>
-            <div className={styles.actions}>
-              <Button href="#contenido" variant="primary">
-                Leer curso
-              </Button>
-            </div>
+            {course.excerpt ? (
+              <p className={styles.lead}>{course.excerpt}</p>
+            ) : null}
           </header>
 
-          <Section eyebrow="Objetivos" title="Lo que aprenderás">
-            <ul className={styles.objectives}>
-              {course.objectives.map((objective) => (
-                <li key={objective} className={styles.objective}>
-                  {objective}
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {course.teaser || !course.content_html ? (
+            <p className={styles.teaser}>
+              Este curso requiere acceso. Contáctame para entrar.
+            </p>
+          ) : (
+            <div
+              className={styles.body}
+              dangerouslySetInnerHTML={{
+                __html: DOMPurify.sanitize(course.content_html),
+              }}
+            />
+          )}
 
-          <Syllabus topics={course.topics} />
+          {relatedQuery.data && relatedQuery.data.courses.length > 0 ? (
+            <Section eyebrow="Seguir leyendo" title="Cursos relacionados">
+              <ul className={styles.related}>
+                {relatedQuery.data.courses.map((related) => (
+                  <CourseCard key={related.slug} course={related} />
+                ))}
+              </ul>
+            </Section>
+          ) : null}
 
-          <section
-            id="contenido"
-            aria-label="Contenido del curso"
-            className={styles.content}
-          >
-            <MarkdownRenderer content={course.content} />
-          </section>
-
-          <PrevNext prev={prev} next={next} />
+          {neighborsQuery.data ? (
+            <PrevNext
+              prev={neighborsQuery.data.prev}
+              next={neighborsQuery.data.next}
+            />
+          ) : null}
         </div>
 
-        <CourseAside course={course} />
+        <aside className={styles.aside} aria-label="Información del curso">
+          <div className={styles.card}>
+            <h2 className={styles.cardTitle}>El curso incluye</h2>
+            <dl className={styles.facts}>
+              {course.subject ? (
+                <div className={styles.fact}>
+                  <dt>Materia</dt>
+                  <dd>{course.subject}</dd>
+                </div>
+              ) : null}
+              {course.topic ? (
+                <div className={styles.fact}>
+                  <dt>Tema</dt>
+                  <dd>{course.topic}</dd>
+                </div>
+              ) : null}
+              {course.published_at ? (
+                <div className={styles.fact}>
+                  <dt>Actualizado</dt>
+                  <dd>{course.published_at.slice(0, 10)}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+
+          <div className={styles.card}>
+            <h2 className={styles.cardTitle}>Autor</h2>
+            <p className={styles.author}>{portfolio.profile.name}</p>
+            <p className={styles.role}>{portfolio.profile.role}</p>
+            <div className={styles.actions}>
+              <Button href="/about#contacto" variant="secondary" size="sm">
+                Hablemos
+              </Button>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   )

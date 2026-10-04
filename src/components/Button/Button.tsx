@@ -5,6 +5,7 @@ import styles from './Button.module.css'
 interface ButtonProps {
   to?: string
   href?: string
+  external?: boolean
   variant?: 'primary' | 'secondary'
   size?: 'md' | 'sm'
   disabled?: boolean
@@ -14,6 +15,7 @@ interface ButtonProps {
 export default function Button({
   to,
   href,
+  external = false,
   variant = 'primary',
   size = 'md',
   disabled = false,
@@ -33,6 +35,13 @@ export default function Button({
   }
 
   if (href) {
+    if (external) {
+      return (
+        <a href={href} className={className} target="_blank" rel="noreferrer">
+          {children}
+        </a>
+      )
+    }
     return (
       <a href={href} className={className}>
         {children}

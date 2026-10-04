@@ -46,64 +46,45 @@ npm run typecheck   tsc -b
 ```text
 src/
 ├── main.tsx              punto de entrada; monta React en #root
-├── App.tsx               monta el RouterProvider
+├── App.tsx               QueryClientProvider + RouterProvider
 ├── index.css             reset + design tokens (único CSS global)
 │
 ├── app/                  infraestructura, no componentes
-│   └── router.tsx        todas las rutas declaradas aquí
+│   ├── router.tsx        todas las rutas declaradas aquí
+│   └── guards.tsx        RequireAuth / RequireAdmin
 │
 ├── layouts/              layouts reutilizables entre páginas
 │   └── RootLayout/       envuelve a las páginas (header, footer, Outlet)
 │
 ├── components/           componentes reutilizables por varias páginas
-│   ├── Button/
-│   │   ├── Button.tsx      variantes primary/secondary, tamaños md/sm
-│   │   └── Button.module.css   to (router), href (anchor) o disabled
-│   ├── CourseCard/         tarjeta de curso (Home + Courses)
-│   ├── MarkdownRenderer/   pipeline Markdown+LaTeX+código (solo detalle)
-│   ├── ThemeToggle/
-│   └── Section/
+│   ├── Button/             variantes primary/secondary, tamaños md/sm
+│   ├── CourseCard/         tarjeta de curso (Home + Courses + Related)
+│   ├── ThemeToggle/        sol/luna con persistencia
+│   └── Section/            sección con eyebrow + título
 │
 ├── pages/                una carpeta por página
-│   ├── Home/             Intro y CourseCards privados
-│   │   ├── Home.tsx
-│   │   ├── Home.module.css
-│   │   └── components/
-│   │       ├── Intro/
-│   │       │   ├── Intro.tsx
-│   │       │   └── Intro.module.css
-│   │       └── CourseCards/
+│   ├── Home/             Intro, CourseCards y Plans privados
 │   ├── About/            Hero, Bio, Experience, Projects,
-│   │   │                    TechStack, Certifications y Contact privados
-│   ├── Courses/          listado /cursos (reutiliza CourseCard)
-│   │   ├── Courses.tsx
-│   │   └── Courses.module.css
-│   ├── CourseDetail/     detalle /cursos/:slug (carga diferida)
-│   │   ├── CourseDetail.tsx
-│   │   ├── CourseDetail.module.css
-│   │   └── components/   Syllabus, CourseAside y PrevNext privados
-│   ├── Login/            formulario deshabilitado sin backend
-│   │   ├── Login.tsx
-│   │   └── Login.module.css
-│   │   ├── About.tsx
-│   │   ├── About.module.css
-│   │   └── components/
-│   │       ├── Hero/
-│   │       ├── Bio/
-│   │       ├── Experience/
-│   │       ├── Projects/
-│   │       ├── TechStack/
-│   │       ├── Certifications/
-│   │       └── Contact/
-│
-├── lib/                  lógica pura sin React
-│   └── filterCourses.ts  búsqueda + filtro de nivel
+│   │                     TechStack, Certifications y Contact privados
+│   ├── Courses/          listado /cursos desde la API (reutiliza CourseCard)
+│   ├── CourseDetail/     detalle /cursos/:slug (PrevNext privado)
+│   ├── Login/            login real contra /api/auth/login
 │   └── NotFound/         página 404, sin componentes privados
 │
-└── content/              datos escritos en código, sin base de datos
+├── lib/                  cliente API y lógica compartida
+│   ├── api.ts            fetch tipado con cookies y ApiError
+│   ├── auth.ts           login/sesión/logout + useSession
+│   └── coursesApi.ts     tipos y fetchers de /api/courses y /api/subjects
+│
+└── content/              datos estáticos en código (portfolio, sitio, planes)
+    ├── portfolio.ts      perfil, stack, experiencia, proyectos, contacto
+    ├── site.ts           nombre, tagline e intro del sitio
+    └── plans.ts          planes con CTA a WhatsApp (sin pasarela)
+```
     ├── portfolio.ts      contenido del portfolio
     ├── site.ts           nombre, tagline e intro del sitio
-    └── courses.ts        cursos de ejemplo para las cards
+    ├── courses.ts        cursos de ejemplo para las cards
+    └── plans.ts          planes con CTA a WhatsApp (sin pasarela)
 ```
 
 Tres niveles, con una regla clara entre ellos:
@@ -139,6 +120,25 @@ src/pages/About/
     ├── Bio/
     └── TechStack/
 ```
+
+## Datos: API primero, contenido estático después
+
+Las páginas de cursos (`Courses`, `CourseDetail`, `CourseCards` en Home)
+leen de la API con React Query (`src/lib/coursesApi.ts`):
+
+```text
+useQuery → api.get('/api/courses…') → MySQL (vía proxy /api en desarrollo)
+```
+
+Cada vista de datos pinta sus tres estados: carga (`role="status"`),
+error (mensaje + botón Reintentar) y vacío. El portfolio (`About`) y el
+marketing (`Intro`, `Plans`) siguen en `content/` local: no necesitan backend.
+
+## Rutas protegidas
+
+`src/app/guards.tsx` expone `RequireAuth` (redirige a `/login` si
+`GET /api/auth/me` da 401) y `RequireAdmin` (además exige rol ADMIN).
+La sesión vive en cookies httpOnly: el front nunca toca tokens.
 
 **Regla dura:** un componente dentro de `pages/<Página>/components/` no se
 importa desde ninguna otra página. Si otra página lo necesita, se mueve a
@@ -245,7 +245,7 @@ Rutas ya definidas:
 /        Home
 /about   About (Sobre mí)
 /cursos  Courses (listado de cursos)
-/cursos/:slug CourseDetail (temario + contenido, lazy)
+/cursos/:slug CourseDetail (contenido HTML sanitizado + relacionados)
 /login   Login (formulario deshabilitado sin backend)
 /*       NotFound (404)
 ```

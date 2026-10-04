@@ -1,21 +1,25 @@
 import { Link } from 'react-router'
-import type { Course } from '@/content/courses'
+import type { ApiCourseListItem } from '@/lib/coursesApi'
 import styles from './CourseCard.module.css'
 
 interface CourseCardProps {
-  course: Course
+  course: ApiCourseListItem
 }
 
 export default function CourseCard({ course }: CourseCardProps) {
   return (
     <li className={styles.card}>
       <Link to={`/cursos/${course.slug}`} className={styles.link}>
-        <p className={styles.level}>{course.level}</p>
+        {course.subject ? (
+          <p className={styles.subject}>{course.subject}</p>
+        ) : null}
         <h3 className={styles.title}>{course.title}</h3>
-        <p className={styles.excerpt}>{course.excerpt}</p>
-        <p className={styles.meta}>
-          {course.topics.length} temas · {course.level}
-        </p>
+        {course.excerpt ? (
+          <p className={styles.excerpt}>{course.excerpt}</p>
+        ) : null}
+        {course.topic ? (
+          <p className={styles.meta}>{course.topic}</p>
+        ) : null}
         <p className={styles.more}>
           Leer curso <span aria-hidden="true">→</span>
         </p>

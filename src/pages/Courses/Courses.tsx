@@ -1,32 +1,35 @@
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useDeferredValue, useState } from 'react'
 import CourseCard from '@/components/CourseCard/CourseCard'
-import { courses } from '@/content/courses'
-import type { CourseLevel } from '@/content/courses'
-import { filterCourses } from '@/lib/filterCourses'
-import type { LevelFilter } from '@/lib/filterCourses'
+import { getCourses, getSubjects } from '@/lib/coursesApi'
 import styles from './Courses.module.css'
-
-const levelOptions: { value: LevelFilter; label: string }[] = [
-  { value: 'all', label: 'Todos los niveles' },
-  { value: 'Principiante', label: 'Principiante' },
-  { value: 'Intermedio', label: 'Intermedio' },
-  { value: 'Avanzado', label: 'Avanzado' },
-]
 
 export default function Courses() {
   const [query, setQuery] = useState('')
-  const [level, setLevel] = useState<LevelFilter>('all')
+  const [subject, setSubject] = useState('')
+  const deferredQuery = useDeferredValue(query.trim())
 
-  const results = filterCourses(courses, query, level)
-  const hasFilters = query.trim() !== '' || level !== 'all'
+  const subjectsQuery = useQuery({
+    queryKey: ['subjects'],
+    queryFn: getSubjects,
+    staleTime: 10 * 60 * 1000,
+  })
 
-  function handleLevelChange(value: string) {
-    setLevel(value as CourseLevel | 'all')
-  }
+  const coursesQuery = useQuery({
+    queryKey: ['courses', deferredQuery, subject],
+    queryFn: () =>
+      getCourses({
+        q: deferredQuery || undefined,
+        subject: subject || undefined,
+      }),
+  })
+
+  const total = coursesQuery.data?.total ?? 0
+  const hasFilters = query.trim() !== '' || subject !== ''
 
   function clearFilters() {
     setQuery('')
-    setLevel('all')
+    setSubject('')
   }
 
   return (
@@ -35,7 +38,7 @@ export default function Courses() {
         <p className={styles.eyebrow}>Knowledge base</p>
         <h1 className={styles.title}>Cursos</h1>
         <p className={styles.lead}>
-          Cursos con temario, fórmulas y código, organizados por nivel.
+          Cursos con temario, fórmulas y código, organizados por materia.
         </p>
       </header>
 
@@ -56,50 +59,73 @@ export default function Courses() {
         </div>
 
         <div className={styles.search}>
-          <label className={styles.label} htmlFor="course-level">
-            Nivel
+          <label className={styles.label} htmlFor="course-subject">
+            Materia
           </label>
           <select
-            id="course-level"
+            id="course-subject"
             className={styles.input}
-            value={level}
-            onChange={(event) => handleLevelChange(event.target.value)}
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
           >
-            {levelOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            <option value="">Todas las materias</option>
+            {subjectsQuery.data?.subjects.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.name}
               </option>
             ))}
           </select>
         </div>
       </div>
 
-      <p className={styles.count} role="status">
-        Mostrando {results.length} de {courses.length} cursos
-      </p>
-
-      {results.length > 0 ? (
-        <ul className={styles.grid}>
-          {results.map((course) => (
-            <CourseCard key={course.slug} course={course} />
-          ))}
-        </ul>
-      ) : (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>Sin resultados</p>
-          <p className={styles.emptyText}>
-            Ningún curso coincide con esa búsqueda.
+      {coursesQuery.isPending ? (
+        <p className={styles.status} role="status">
+          Cargando cursos…
+        </p>
+      ) : coursesQuery.isError ? (
+        <div className={styles.error} role="alert">
+          <p className={styles.errorTitle}>No se pudieron cargar los cursos</p>
+          <p className={styles.errorText}>
+            Revisa que el backend esté corriendo e inténtalo de nuevo.
           </p>
-          {hasFilters ? (
-            <button
-              type="button"
-              className={styles.clearButton}
-              onClick={clearFilters}
-            >
-              Limpiar filtros
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className={styles.retryButton}
+            onClick={() => coursesQuery.refetch()}
+          >
+            Reintentar
+          </button>
         </div>
+      ) : (
+        <>
+          <p className={styles.count} role="status">
+            Mostrando {coursesQuery.data.courses.length} de {total} cursos
+          </p>
+
+          {coursesQuery.data.courses.length > 0 ? (
+            <ul className={styles.grid}>
+              {coursesQuery.data.courses.map((course) => (
+                <CourseCard key={course.slug} course={course} />
+              ))}
+            </ul>
+          ) : (
+            <div className={styles.empty}>
+              <p className={styles.emptyTitle}>Sin resultados</p>
+              <p className={styles.emptyText}>
+                Ningún curso coincide con esa búsqueda.
+              </p>
+              {hasFilters ? (
+                <button
+                  type="button"
+                  className={styles.clearButton}
+                  onClick={clearFilters}
+                >
+                  Limpiar filtros
+                </button>
+              ) : null}
+            </div>
+          )}
+        </>
       )}
     </div>
   )
