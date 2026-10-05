@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import DOMPurify from 'dompurify'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
+import CourseBody from '@/components/CourseBody/CourseBody'
 import CourseCard from '@/components/CourseCard/CourseCard'
+import PrevNext from '@/components/PrevNext/PrevNext'
 import Section from '@/components/Section/Section'
 import { ApiError } from '@/lib/api'
 import { getCourse, getCourseNeighbors, getRelatedCourses } from '@/lib/coursesApi'
 import { portfolio } from '@/content/portfolio'
 import NotFound from '@/pages/NotFound/NotFound'
-import PrevNext from './components/PrevNext/PrevNext'
 import styles from './CourseDetail.module.css'
 
 export default function CourseDetail() {
@@ -90,6 +90,13 @@ export default function CourseDetail() {
       <div className={styles.layout}>
         <div className={styles.main}>
           <header className={styles.header}>
+            {course.cover_image ? (
+              <img
+                className={styles.cover}
+                src={course.cover_image}
+                alt={`Portada de ${course.title}`}
+              />
+            ) : null}
             <h1 className={styles.title}>{course.title}</h1>
             {course.excerpt ? (
               <p className={styles.lead}>{course.excerpt}</p>
@@ -101,13 +108,33 @@ export default function CourseDetail() {
               Este curso requiere acceso. Contáctame para entrar.
             </p>
           ) : (
-            <div
-              className={styles.body}
-              dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(course.content_html),
-              }}
-            />
+            <CourseBody html={course.content_html} />
           )}
+
+          {course.topics && course.topics.length > 0 ? (
+            <Section eyebrow="Temario" title={`Contenido · ${course.topics.length} temas`}>
+              <ol className={styles.syllabus}>
+                {course.topics.map((topic, index) => (
+                  <li key={topic.slug} className={styles.syllabusItem}>
+                    <Link
+                      to={`/cursos/${course.slug}/${topic.slug}`}
+                      className={styles.syllabusLink}
+                    >
+                      <span className={styles.syllabusNumber}>
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span>
+                        <span className={styles.syllabusTitle}>{topic.title}</span>
+                        {topic.excerpt ? (
+                          <span className={styles.syllabusExcerpt}>{topic.excerpt}</span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          ) : null}
 
           {relatedQuery.data && relatedQuery.data.courses.length > 0 ? (
             <Section eyebrow="Seguir leyendo" title="Cursos relacionados">
@@ -131,6 +158,18 @@ export default function CourseDetail() {
           <div className={styles.card}>
             <h2 className={styles.cardTitle}>El curso incluye</h2>
             <dl className={styles.facts}>
+              {course.level ? (
+                <div className={styles.fact}>
+                  <dt>Nivel</dt>
+                  <dd>{course.level}</dd>
+                </div>
+              ) : null}
+              {course.duration ? (
+                <div className={styles.fact}>
+                  <dt>Duración</dt>
+                  <dd>{course.duration}</dd>
+                </div>
+              ) : null}
               {course.published_at ? (
                 <div className={styles.fact}>
                   <dt>Actualizado</dt>

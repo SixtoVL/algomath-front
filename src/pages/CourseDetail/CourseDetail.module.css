@@ -79,6 +79,59 @@
   justify-items: start;
 }
 
+.cover {
+  width: 100%;
+  max-height: 22rem;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+}
+
+.syllabus {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.syllabusItem + .syllabusItem {
+  border-top: 1px solid var(--color-border);
+}
+
+.syllabusLink {
+  display: flex;
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-4) var(--space-6);
+  text-decoration: none;
+  transition: background-color var(--transition);
+}
+
+.syllabusLink:hover {
+  background: var(--color-accent-subtle);
+}
+
+.syllabusNumber {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
+.syllabusTitle {
+  display: block;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.syllabusExcerpt {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
 .title {
   font-size: var(--font-size-2xl);
   line-height: var(--leading-tight);
@@ -98,73 +151,6 @@
   background: var(--color-accent-subtle);
   border: 1px solid var(--color-accent-border);
   border-radius: var(--radius-lg);
-}
-
-.body {
-  display: grid;
-  gap: var(--space-4);
-  max-width: 44rem;
-  overflow-wrap: break-word;
-}
-
-.body h1,
-.body h2,
-.body h3,
-.body h4 {
-  margin-top: var(--space-4);
-  letter-spacing: -0.01em;
-}
-
-.body p,
-.body li {
-  line-height: 1.75;
-}
-
-.body ul,
-.body ol {
-  display: grid;
-  gap: var(--space-2);
-  padding-left: var(--space-6);
-}
-
-.body table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-}
-
-.body th,
-.body td {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  border: 1px solid var(--color-border);
-}
-
-.body th {
-  background: var(--color-surface);
-}
-
-.body pre {
-  padding: var(--space-4);
-  overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.body pre code {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  line-height: 1.7;
-}
-
-.body code:not(pre code) {
-  padding: 0.1em 0.35em;
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
 }
 
 .related {

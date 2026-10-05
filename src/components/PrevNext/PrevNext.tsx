@@ -9,17 +9,18 @@ export interface NeighborLink {
 interface PrevNextProps {
   prev?: NeighborLink | null
   next?: NeighborLink | null
+  basePath?: string
 }
 
-export default function PrevNext({ prev, next }: PrevNextProps) {
+export default function PrevNext({ prev, next, basePath = '/cursos' }: PrevNextProps) {
   if (!prev && !next) {
     return null
   }
 
   return (
-    <nav aria-label="Cursos anterior y siguiente" className={styles.nav}>
+    <nav aria-label="Anterior y siguiente" className={styles.nav}>
       {prev ? (
-        <Link to={`/cursos/${prev.slug}`} className={styles.link}>
+        <Link to={`${basePath}/${prev.slug}`} className={styles.link}>
           <span className={styles.direction}>← Anterior</span>
           <span className={styles.title}>{prev.title}</span>
         </Link>
@@ -28,7 +29,7 @@ export default function PrevNext({ prev, next }: PrevNextProps) {
       )}
       {next ? (
         <Link
-          to={`/cursos/${next.slug}`}
+          to={`${basePath}/${next.slug}`}
           className={`${styles.link} ${styles.next}`}
         >
           <span className={styles.direction}>Siguiente →</span>

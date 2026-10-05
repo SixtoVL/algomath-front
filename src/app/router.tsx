@@ -9,6 +9,7 @@ import Home from '@/pages/Home/Home'
 import Login from '@/pages/Login/Login'
 import NotFound from '@/pages/NotFound/NotFound'
 import Profile from '@/pages/Profile/Profile'
+import TopicDetail from '@/pages/TopicDetail/TopicDetail'
 import CourseEditor from '@/pages/Admin/CourseEditor/CourseEditor'
 import CourseList from '@/pages/Admin/CourseList/CourseList'
 import Dashboard from '@/pages/Admin/Dashboard/Dashboard'
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
       { path: 'about', element: <About /> },
       { path: 'cursos', element: <Courses /> },
       { path: 'cursos/:slug', element: <CourseDetail /> },
+      { path: 'cursos/:slug/:topicSlug', element: <TopicDetail /> },
       { path: 'login', element: <Login /> },
       { path: '*', element: <NotFound /> },
     ],

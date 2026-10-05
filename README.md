@@ -67,6 +67,8 @@ src/
 │   ├── StatusBadge/      badge por tono: neutral/success/warning/danger/info
 │   ├── UserMenu/         sesión en navbar: login o nombre + menú
 │   ├── CourseCard/         tarjeta de curso (Home + Courses + Related)
+│   ├── CourseBody/         HTML sanitizado con estilos prose (detalle curso/tema)
+│   ├── PrevNext/           anterior/siguiente (detalle curso y tema)
 │   ├── MarkdownPreview/   pipeline Markdown+LaTeX+código (lazy, solo editor)
 │   ├── ThemeToggle/        sol/luna con persistencia
 │   └── Section/            sección con eyebrow + título
@@ -78,7 +80,8 @@ src/
 │   │                     TechStack, Certifications y Contact privados
 │   │                     (con sesión muestra NotFound: no existe para miembros)
 │   ├── Courses/          listado /cursos desde la API (reutiliza CourseCard)
-│   ├── CourseDetail/     detalle /cursos/:slug (PrevNext privado)
+│   ├── CourseDetail/     detalle /cursos/:slug con temario enlazable
+│   ├── TopicDetail/      detalle /cursos/:slug/:topicSlug con vecinos
 │   ├── Login/            login real contra /api/auth/login
 │   ├── Profile/          /perfil bajo RequireAuth (nombre + avatar URL)
 │   ├── Admin/            /admin bajo RequireAdmin (mocks hasta M5-back)
@@ -89,7 +92,7 @@ src/
 ├── lib/                  cliente API y lógica compartida
 │   ├── api.ts            fetch tipado con cookies y ApiError
 │   ├── auth.ts           login/sesión/logout + useSession
-│   ├── coursesApi.ts     tipos y fetchers de /api/courses y /api/subjects
+│   ├── coursesApi.ts     tipos y fetchers de cursos, temas y vecinos
 │   └── adminApi.ts       contrato del CMS (mocks; fetch real en M5-back)
 │
 └── content/              datos estáticos en código (portfolio, sitio, planes)
@@ -265,7 +268,8 @@ Rutas ya definidas:
 /        Home
 /about   About (Sobre mí)
 /cursos  Courses (listado de cursos)
-/cursos/:slug CourseDetail (contenido HTML sanitizado + relacionados)
+/cursos/:slug CourseDetail (temario enlazable + relacionados)
+/cursos/:slug/:topicSlug TopicDetail (documento del tema + vecinos)
 /login   Login (real, contra /api/auth/login)
 /perfil  Profile (requiere sesión; nombre + avatar URL temporal)
 /*       NotFound (404)

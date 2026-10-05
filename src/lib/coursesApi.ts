@@ -14,12 +14,24 @@ export interface ApiCourseList {
   limit: number
 }
 
+export interface ApiCourseTopic {
+  id: number
+  title: string
+  slug: string
+  excerpt: string | null
+  sort_order: number
+}
+
 export interface ApiCourseDetail {
   slug: string
   title: string
   excerpt: string | null
   content_html?: string
+  level?: string | null
+  duration?: string | null
+  cover_image?: string | null
   published_at?: string | null
+  topics?: ApiCourseTopic[]
   teaser?: boolean
 }
 
@@ -58,9 +70,44 @@ export function getRelatedCourses(
   )
 }
 
+export interface ApiTopicDetail {
+  slug: string
+  title: string
+  excerpt: string | null
+  content_html?: string
+  teaser?: boolean
+}
+
+export interface ApiTopicNeighbor {
+  slug: string
+  title: string
+}
+
+export function getCourseTopics(
+  slug: string,
+): Promise<{ topics: ApiCourseTopic[] }> {
+  return api.get<{ topics: ApiCourseTopic[] }>(
+    `/api/courses/${encodeURIComponent(slug)}/topics`,
+  )
+}
+
 export function getCourseNeighbors(slug: string): Promise<{
   prev: { slug: string; title: string } | null
   next: { slug: string; title: string } | null
 }> {
   return api.get(`/api/courses/${encodeURIComponent(slug)}/neighbors`)
+}
+
+export function getTopic(
+  slug: string,
+  topicSlug: string,
+): Promise<{
+  course: { slug: string; title: string }
+  topic: ApiTopicDetail
+  prev: ApiTopicNeighbor | null
+  next: ApiTopicNeighbor | null
+}> {
+  return api.get(
+    `/api/courses/${encodeURIComponent(slug)}/${encodeURIComponent(topicSlug)}`,
+  )
 }

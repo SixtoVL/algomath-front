@@ -27,6 +27,38 @@ const VISIBILITY_OPTIONS = [
   { value: 'PROTECTED', label: 'Protegido' },
 ]
 
+const LEVEL_OPTIONS = [
+  { value: '', label: 'Sin nivel' },
+  { value: 'Principiante', label: 'Principiante' },
+  { value: 'Intermedio', label: 'Intermedio' },
+  { value: 'Avanzado', label: 'Avanzado' },
+]
+
+interface DraftTopic {
+  key: string
+  title: string
+  slug: string
+  excerpt: string
+  content: string
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+let topicCounter = 0
+function nextTopicKey(): string {
+  topicCounter += 1
+  return `topic-${Date.now()}-${topicCounter}`
+}
+
+const INTRO_KEY = '__intro__'
+
 export default function CourseEditor() {
   const { slug } = useParams()
   const isNew = !slug || slug === 'nuevo'
@@ -35,14 +67,35 @@ export default function CourseEditor() {
   const [title, setTitle] = useState(isNew ? '' : (slug ?? ''))
   const [slugValue, setSlugValue] = useState(isNew ? '' : (slug ?? ''))
   const [excerpt, setExcerpt] = useState('')
+  const [level, setLevel] = useState('')
+  const [duration, setDuration] = useState('')
+  const [coverImage, setCoverImage] = useState('')
   const [visibility, setVisibility] = useState('PRIVATE')
   const [tags, setTags] = useState<string[]>([])
-  const [content, setContent] = useState(isNew ? '' : SAMPLE)
+  const [introContent, setIntroContent] = useState(isNew ? '' : SAMPLE)
+  const [topics, setTopics] = useState<DraftTopic[]>([])
+  const [activeDoc, setActiveDoc] = useState<string>(INTRO_KEY)
+  const [newTopicTitle, setNewTopicTitle] = useState('')
 
   const tagsQuery = useQuery({
     queryKey: ['admin-tags'],
     queryFn: getAdminTags,
   })
+
+  const activeTopic = topics.find((topic) => topic.key === activeDoc) ?? null
+  const content = activeTopic ? activeTopic.content : introContent
+
+  function setContent(value: string) {
+    if (activeTopic) {
+      setTopics((current) =>
+        current.map((topic) =>
+          topic.key === activeTopic.key ? { ...topic, content: value } : topic,
+        ),
+      )
+    } else {
+      setIntroContent(value)
+    }
+  }
 
   const wordCount = content
     .trim()
@@ -52,7 +105,7 @@ export default function CourseEditor() {
   function insertSnippet(before: string, after = '') {
     const textarea = textareaRef.current
     if (!textarea) {
-      setContent((current) => current + before + after)
+      setContent(content + before + after)
       return
     }
     const { selectionStart, selectionEnd, value } = textarea
@@ -75,10 +128,56 @@ export default function CourseEditor() {
     )
   }
 
+  function addTopic() {
+    const title = newTopicTitle.trim()
+    if (!title) return
+    const baseSlug = slugify(title) || `tema-${topics.length + 1}`
+    let candidate = baseSlug
+    let suffix = 2
+    const taken = new Set(topics.map((topic) => topic.slug))
+    while (taken.has(candidate)) {
+      candidate = `${baseSlug}-${suffix}`
+      suffix += 1
+    }
+    const key = nextTopicKey()
+    setTopics((current) => [
+      ...current,
+      { key, title, slug: candidate, excerpt: '', content: '' },
+    ])
+    setNewTopicTitle('')
+    setActiveDoc(key)
+  }
+
+  function removeTopic(key: string) {
+    setTopics((current) => current.filter((topic) => topic.key !== key))
+    if (activeDoc === key) {
+      setActiveDoc(INTRO_KEY)
+    }
+  }
+
+  function moveTopic(key: string, direction: -1 | 1) {
+    setTopics((current) => {
+      const position = current.findIndex((topic) => topic.key === key)
+      const target = position + direction
+      if (position < 0 || target < 0 || target >= current.length) return current
+      const next = [...current]
+      const [moved] = next.splice(position, 1)
+      next.splice(target, 0, moved)
+      return next
+    })
+  }
+
+  function renameTopic(key: string, title: string) {
+    setTopics((current) =>
+      current.map((topic) => (topic.key === key ? { ...topic, title } : topic)),
+    )
+  }
+
   return (
     <div>
       <AdminPageHeader title={isNew ? 'Nuevo curso' : 'Editar curso'} />
 
+      <h2 className={styles.zoneTitle}>Datos del curso</h2>
       <div className={styles.grid}>
         <div className={styles.field}>
           <label className={styles.label} htmlFor="editor-title">
@@ -116,6 +215,52 @@ export default function CourseEditor() {
           onChange={(event) => setExcerpt(event.target.value)}
           rows={2}
         />
+      </div>
+
+      <div className={styles.grid3}>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="editor-level">
+            Nivel
+          </label>
+          <select
+            id="editor-level"
+            className={styles.input}
+            value={level}
+            onChange={(event) => setLevel(event.target.value)}
+          >
+            {LEVEL_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="editor-duration">
+            Duración
+          </label>
+          <input
+            id="editor-duration"
+            className={styles.input}
+            value={duration}
+            onChange={(event) => setDuration(event.target.value)}
+            placeholder="6 h"
+          />
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="editor-cover">
+            Portada (URL)
+          </label>
+          <input
+            id="editor-cover"
+            className={styles.input}
+            value={coverImage}
+            onChange={(event) => setCoverImage(event.target.value)}
+            placeholder="https://…"
+          />
+        </div>
       </div>
 
       <div className={styles.grid}>
@@ -162,11 +307,115 @@ export default function CourseEditor() {
         )}
       </fieldset>
 
+      <h2 className={styles.zoneTitle}>Temario</h2>
+      <div className={styles.topicAdd}>
+        <input
+          className={styles.input}
+          value={newTopicTitle}
+          onChange={(event) => setNewTopicTitle(event.target.value)}
+          placeholder="Título del nuevo tema"
+          aria-label="Título del nuevo tema"
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              addTopic()
+            }
+          }}
+        />
+        <Button variant="secondary" size="sm" onClick={addTopic}>
+          Agregar tema
+        </Button>
+      </div>
+      {topics.length === 0 ? (
+        <p className={styles.status}>Sin temas. Agrega el primero arriba.</p>
+      ) : (
+        <ul className={styles.topicList}>
+          {topics.map((topic, index) => (
+            <li
+              key={topic.key}
+              className={`${styles.topicRow} ${activeDoc === topic.key ? styles.topicActive : ''}`}
+            >
+              <span className={styles.topicNumber}>
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <input
+                className={styles.topicTitle}
+                value={topic.title}
+                onChange={(event) => renameTopic(topic.key, event.target.value)}
+                aria-label={`Título del tema ${index + 1}`}
+              />
+              <span className={styles.topicSlug}>{topic.slug}</span>
+              <div className={styles.topicActions}>
+                <button
+                  type="button"
+                  className={styles.mini}
+                  onClick={() => setActiveDoc(topic.key)}
+                  title="Editar contenido"
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  className={styles.mini}
+                  onClick={() => moveTopic(topic.key, -1)}
+                  disabled={index === 0}
+                  title="Subir"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className={styles.mini}
+                  onClick={() => moveTopic(topic.key, 1)}
+                  disabled={index === topics.length - 1}
+                  title="Bajar"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className={styles.miniDanger}
+                  onClick={() => removeTopic(topic.key)}
+                  title="Quitar tema"
+                >
+                  ✕
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 className={styles.zoneTitle}>Contenido</h2>
+      <div className={styles.docTabs} role="tablist" aria-label="Documento en edición">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeDoc === INTRO_KEY}
+          className={`${styles.docTab} ${activeDoc === INTRO_KEY ? styles.docTabOn : ''}`}
+          onClick={() => setActiveDoc(INTRO_KEY)}
+        >
+          Intro del curso
+        </button>
+        {topics.map((topic) => (
+          <button
+            key={topic.key}
+            type="button"
+            role="tab"
+            aria-selected={activeDoc === topic.key}
+            className={`${styles.docTab} ${activeDoc === topic.key ? styles.docTabOn : ''}`}
+            onClick={() => setActiveDoc(topic.key)}
+          >
+            {topic.title || '(sin título)'}
+          </button>
+        ))}
+      </div>
+
       <div className={styles.split}>
         <div className={styles.field}>
           <div className={styles.editorHead}>
             <label className={styles.label} htmlFor="editor-content">
-              Markdown
+              Markdown · {activeTopic ? activeTopic.title || '(sin título)' : 'Intro del curso'}
             </label>
             <span className={styles.count}>{wordCount} palabras</span>
           </div>
