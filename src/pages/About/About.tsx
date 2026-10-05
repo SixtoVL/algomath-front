@@ -1,4 +1,6 @@
 import { portfolio } from '@/content/portfolio'
+import { useSession } from '@/lib/auth'
+import NotFound from '@/pages/NotFound/NotFound'
 import Bio from './components/Bio/Bio'
 import Certifications from './components/Certifications/Certifications'
 import Contact from './components/Contact/Contact'
@@ -9,6 +11,7 @@ import TechStack from './components/TechStack/TechStack'
 import styles from './About.module.css'
 
 export default function About() {
+  const session = useSession()
   const {
     profile,
     technologies,
@@ -18,6 +21,10 @@ export default function About() {
     projects,
     contact,
   } = portfolio
+
+  if (session.isSuccess) {
+    return <NotFound />
+  }
 
   return (
     <div className={styles.page}>

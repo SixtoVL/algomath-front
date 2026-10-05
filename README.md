@@ -72,9 +72,11 @@ src/
 │   └── Section/            sección con eyebrow + título
 │
 ├── pages/                una carpeta por página
-│   ├── Home/             Intro, CourseCards y Plans privados
+│   ├── Home/             Intro, CourseCards, Plans y HomeMember privados
+│   │                     (HomeMember se muestra con sesión, sin navegar)
 │   ├── About/            Hero, Bio, Experience, Projects,
 │   │                     TechStack, Certifications y Contact privados
+│   │                     (con sesión muestra NotFound: no existe para miembros)
 │   ├── Courses/          listado /cursos desde la API (reutiliza CourseCard)
 │   ├── CourseDetail/     detalle /cursos/:slug (PrevNext privado)
 │   ├── Login/            login real contra /api/auth/login

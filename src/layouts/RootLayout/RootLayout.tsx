@@ -2,15 +2,23 @@ import { Link, NavLink, Outlet } from 'react-router'
 import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import UserMenu from '@/components/UserMenu/UserMenu'
 import { site } from '@/content/site'
+import { useSession } from '@/lib/auth'
 import styles from './RootLayout.module.css'
 
-const navItems = [
+const publicNavItems = [
   { to: '/', label: 'Inicio', end: true },
   { to: '/about', label: 'Sobre mí', end: false },
   { to: '/cursos', label: 'Cursos', end: false },
 ]
 
+const memberNavItems = [
+  { to: '/', label: 'Inicio', end: true },
+  { to: '/cursos', label: 'Cursos', end: false },
+]
+
 export default function RootLayout() {
+  const session = useSession()
+  const navItems = session.isSuccess ? memberNavItems : publicNavItems
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
