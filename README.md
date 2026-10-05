@@ -69,6 +69,8 @@ src/
 │   ├── CourseCard/         tarjeta de curso (Home + Courses + Related)
 │   ├── CourseBody/         HTML sanitizado con estilos prose (detalle curso/tema)
 │   ├── PrevNext/           anterior/siguiente (detalle curso y tema)
+│   ├── PdfViewer/          visor PDF propio en canvas (sin toolbar nativa,
+│   │                     sin descarga; paginación + zoom)
 │   ├── MarkdownPreview/   pipeline Markdown+LaTeX+código (lazy, solo editor)
 │   ├── ThemeToggle/        sol/luna con persistencia
 │   └── Section/            sección con eyebrow + título
@@ -82,10 +84,13 @@ src/
 │   ├── Courses/          listado /cursos desde la API (reutiliza CourseCard)
 │   ├── CourseDetail/     detalle /cursos/:slug con temario enlazable
 │   ├── TopicDetail/      detalle /cursos/:slug/:topicSlug con vecinos
+│   │                     y pestañas HTML | PDF (tab local, sin descarga)
 │   ├── Login/            login real contra /api/auth/login
 │   ├── Profile/          /perfil bajo RequireAuth (nombre + avatar URL)
-│   ├── Admin/            /admin bajo RequireAdmin (mocks hasta M5-back)
-│   │                     Dashboard, CourseList, CourseEditor (lazy),
+│   ├── Admin/            /admin bajo RequireAdmin (conectado al back:
+│   │                     crear/editar/publicar/archivar, temas, imágenes,
+│   │                     usuarios e invitaciones)
+│   │                     Dashboard, CourseList, CourseEditor (lazy + TopicPdf),
 │   │                     Files y Users privados
 │   └── NotFound/         página 404, sin componentes privados
 │
@@ -93,7 +98,8 @@ src/
 │   ├── api.ts            fetch tipado con cookies y ApiError
 │   ├── auth.ts           login/sesión/logout + useSession
 │   ├── coursesApi.ts     tipos y fetchers de cursos, temas y vecinos
-│   └── adminApi.ts       contrato del CMS (mocks; fetch real en M5-back)
+│   └── adminApi.ts       fetchers admin (cursos, temas, archivos,
+│                         usuarios, invitaciones) + subida de PDF/imagen
 │
 └── content/              datos estáticos en código (portfolio, sitio, planes)
     ├── portfolio.ts      perfil, stack, experiencia, proyectos, contacto

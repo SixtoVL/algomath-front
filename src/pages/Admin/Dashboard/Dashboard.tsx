@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import AdminSkeleton from '@/components/AdminSkeleton/AdminSkeleton'
 import Button from '@/components/Button/Button'
-import { BACKEND_PENDING, getAdminCounts } from '@/lib/adminApi'
+import { getAdminCounts } from '@/lib/adminApi'
 import styles from './Dashboard.module.css'
 
 export default function Dashboard() {
@@ -45,7 +45,7 @@ export default function Dashboard() {
         title="Dashboard"
         actions={
           <>
-            <Button to="/admin/cursos/nuevo" variant="secondary" size="sm" disabled title={BACKEND_PENDING}>
+            <Button to="/admin/cursos/nuevo" variant="secondary" size="sm">
               Nuevo curso
             </Button>
             <Button to="/admin/usuarios" variant="secondary" size="sm">

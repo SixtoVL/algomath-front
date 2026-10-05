@@ -7,6 +7,7 @@ interface ButtonProps {
   href?: string
   external?: boolean
   onClick?: () => void
+  type?: 'button' | 'submit'
   variant?: 'primary' | 'secondary'
   size?: 'md' | 'sm'
   disabled?: boolean
@@ -19,6 +20,7 @@ export default function Button({
   href,
   external = false,
   onClick,
+  type = 'button',
   variant = 'primary',
   size = 'md',
   disabled = false,
@@ -32,7 +34,7 @@ export default function Button({
 
   if (onClick && !disabled) {
     return (
-      <button type="button" className={className} onClick={onClick} title={title}>
+      <button type={type} className={className} onClick={onClick} title={title}>
         {children}
       </button>
     )

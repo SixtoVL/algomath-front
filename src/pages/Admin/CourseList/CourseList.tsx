@@ -6,7 +6,7 @@ import AdminSkeleton from '@/components/AdminSkeleton/AdminSkeleton'
 import Button from '@/components/Button/Button'
 import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import type { AdminCourseStatus } from '@/lib/adminApi'
-import { BACKEND_PENDING, getAdminCourses } from '@/lib/adminApi'
+import { getAdminCourses } from '@/lib/adminApi'
 import styles from './CourseList.module.css'
 
 const statusOptions: { value: AdminCourseStatus | 'all'; label: string }[] = [
@@ -53,13 +53,7 @@ export default function CourseList() {
       <AdminPageHeader
         title="Cursos"
         actions={
-          <Button
-            to="/admin/cursos/nuevo"
-            variant="secondary"
-            size="sm"
-            disabled
-            title={BACKEND_PENDING}
-          >
+          <Button to="/admin/cursos/nuevo" variant="secondary" size="sm">
             Nuevo curso
           </Button>
         }

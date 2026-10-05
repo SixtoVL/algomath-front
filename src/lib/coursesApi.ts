@@ -4,6 +4,10 @@ export interface ApiCourseListItem {
   slug: string
   title: string
   excerpt: string | null
+  level: string | null
+  duration: string | null
+  cover_image: string | null
+  topics_count: number
   published_at: string | null
 }
 
@@ -75,6 +79,7 @@ export interface ApiTopicDetail {
   title: string
   excerpt: string | null
   content_html?: string
+  pdf_url?: string | null
   teaser?: boolean
 }
 

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import CourseBody from '@/components/CourseBody/CourseBody'
+import PdfViewer from '@/components/PdfViewer/PdfViewer'
 import PrevNext from '@/components/PrevNext/PrevNext'
 import { ApiError } from '@/lib/api'
 import { getTopic } from '@/lib/coursesApi'
@@ -20,6 +21,7 @@ export default function TopicDetail() {
     queryFn: () => getTopic(slug, topicSlug),
     retry: false,
   })
+  const [tab, setTab] = useState<'html' | 'pdf'>('html')
 
   if (topicQuery.isPending) {
     return (
@@ -48,6 +50,7 @@ export default function TopicDetail() {
   }
 
   const { course, topic, prev, next } = topicQuery.data
+  const hasPdf = Boolean(topic.pdf_url)
 
   return (
     <div className={styles.page}>
@@ -84,12 +87,44 @@ export default function TopicDetail() {
             ) : null}
           </header>
 
-          {topic.teaser || !topic.content_html ? (
+          {topic.teaser || (!topic.content_html && !hasPdf) ? (
             <p className={styles.teaser}>
               Este tema requiere acceso. Contáctame para entrar.
             </p>
           ) : (
-            <CourseBody html={topic.content_html} />
+            <>
+              {hasPdf ? (
+                <div className={styles.tabs} role="tablist" aria-label="Formato del tema">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'html'}
+                    className={`${styles.tab} ${tab === 'html' ? styles.tabOn : ''}`}
+                    onClick={() => setTab('html')}
+                  >
+                    HTML
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'pdf'}
+                    className={`${styles.tab} ${tab === 'pdf' ? styles.tabOn : ''}`}
+                    onClick={() => setTab('pdf')}
+                  >
+                    PDF
+                  </button>
+                </div>
+              ) : null}
+              {tab === 'pdf' && hasPdf && topic.pdf_url ? (
+                <PdfViewer
+                  key={topic.pdf_url}
+                  url={topic.pdf_url}
+                  title={topic.title}
+                />
+              ) : topic.content_html ? (
+                <CourseBody html={topic.content_html} />
+              ) : null}
+            </>
           )}
 
           <PrevNext prev={prev} next={next} basePath={`/cursos/${course.slug}`} />

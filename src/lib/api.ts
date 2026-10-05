@@ -81,6 +81,12 @@ export const api = {
       body: data === undefined ? undefined : JSON.stringify(data),
     })
   },
+  put<T>(path: string, data?: unknown): Promise<T> {
+    return request<T>(path, {
+      method: 'PUT',
+      body: data === undefined ? undefined : JSON.stringify(data),
+    })
+  },
   del<T>(path: string): Promise<T> {
     return request<T>(path, { method: 'DELETE' })
   },

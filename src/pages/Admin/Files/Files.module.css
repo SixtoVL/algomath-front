@@ -7,3 +7,54 @@
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-lg);
 }
+
+.uploader {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.file {
+  max-width: 100%;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.status {
+  color: var(--color-text-muted);
+}
+
+.formError,
+.formOk {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+}
+
+.formError {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
+}
+
+.formOk {
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-border);
+  overflow-wrap: anywhere;
+}
+
+.code {
+  font-family: var(--font-mono);
+}
+
+.actions {
+  display: flex;
+  margin-top: var(--space-6);
+}

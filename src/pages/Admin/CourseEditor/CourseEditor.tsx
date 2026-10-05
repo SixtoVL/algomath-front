@@ -1,25 +1,30 @@
-import { useQuery } from '@tanstack/react-query'
-import { Suspense, lazy, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import Button from '@/components/Button/Button'
-import { BACKEND_PENDING, getAdminTags } from '@/lib/adminApi'
+import { ApiError } from '@/lib/api'
+import {
+  archiveCourse,
+  createCourse,
+  createTopic,
+  deleteCourse,
+  deleteTopic,
+  getAdminCourse,
+  getAdminTags,
+  publishCourse,
+  restoreCourse,
+  updateCourse,
+  updateTopic as updateTopicApi,
+  uploadImageFile,
+  type AdminCourseStatus,
+} from '@/lib/adminApi'
+import TopicPdf from './components/TopicPdf/TopicPdf'
 import styles from './CourseEditor.module.css'
 
 const MarkdownPreview = lazy(
   () => import('@/components/MarkdownPreview/MarkdownPreview'),
 )
-
-const SAMPLE = `## Ejemplo
-
-La integral de $x^2$ en $[0,1]$:
-
-$$\\int_0^1 x^2 \\, dx = \\frac{1}{3}$$
-
-\`\`\`ts
-const total = [1, 2, 3].reduce((acc, n) => acc + n, 0)
-\`\`\`
-`
 
 const VISIBILITY_OPTIONS = [
   { value: 'PRIVATE', label: 'Privado' },
@@ -36,11 +41,16 @@ const LEVEL_OPTIONS = [
 
 interface DraftTopic {
   key: string
+  id?: number
   title: string
   slug: string
   excerpt: string
   content: string
+  pdfUrl: string | null
+  pdfSource: 'auto' | 'manual'
 }
+
+const INTRO_KEY = '__intro__'
 
 function slugify(value: string): string {
   return value
@@ -57,25 +67,68 @@ function nextTopicKey(): string {
   return `topic-${Date.now()}-${topicCounter}`
 }
 
-const INTRO_KEY = '__intro__'
-
 export default function CourseEditor() {
   const { slug } = useParams()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const isNew = !slug || slug === 'nuevo'
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const hydratedSlug = useRef<string | null>(null)
 
-  const [title, setTitle] = useState(isNew ? '' : (slug ?? ''))
-  const [slugValue, setSlugValue] = useState(isNew ? '' : (slug ?? ''))
+  const [title, setTitle] = useState('')
+  const [slugValue, setSlugValue] = useState('')
   const [excerpt, setExcerpt] = useState('')
   const [level, setLevel] = useState('')
   const [duration, setDuration] = useState('')
   const [coverImage, setCoverImage] = useState('')
   const [visibility, setVisibility] = useState('PRIVATE')
+  const [status, setStatus] = useState<AdminCourseStatus>('DRAFT')
   const [tags, setTags] = useState<string[]>([])
-  const [introContent, setIntroContent] = useState(isNew ? '' : SAMPLE)
+  const [introContent, setIntroContent] = useState('')
   const [topics, setTopics] = useState<DraftTopic[]>([])
+  const [removedSlugs, setRemovedSlugs] = useState<string[]>([])
   const [activeDoc, setActiveDoc] = useState<string>(INTRO_KEY)
   const [newTopicTitle, setNewTopicTitle] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+  const [formOk, setFormOk] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+
+  const courseQuery = useQuery({
+    queryKey: ['admin-course', slug],
+    queryFn: () => getAdminCourse(slug as string),
+    enabled: !isNew,
+    retry: false,
+  })
+
+  useEffect(() => {
+    if (isNew || !courseQuery.data || hydratedSlug.current === slug) return
+    hydratedSlug.current = slug ?? null
+    const course = courseQuery.data.course
+    setTitle(course.title)
+    setSlugValue(course.slug)
+    setExcerpt(course.excerpt ?? '')
+    setLevel(course.level ?? '')
+    setDuration(course.duration ?? '')
+    setCoverImage(course.cover_image ?? '')
+    setVisibility(course.visibility)
+    setStatus(course.status)
+    setTags(course.tags)
+    setIntroContent(course.content_md)
+    setTopics(
+      course.topics.map((topic) => ({
+        key: `db-${topic.id}`,
+        id: topic.id,
+        title: topic.title,
+        slug: topic.slug,
+        excerpt: topic.excerpt ?? '',
+        content: topic.content_md,
+        pdfUrl: topic.pdf_url,
+        pdfSource: topic.pdf_source,
+      })),
+    )
+    setRemovedSlugs([])
+    setActiveDoc(INTRO_KEY)
+  }, [isNew, courseQuery.data, slug])
 
   const tagsQuery = useQuery({
     queryKey: ['admin-tags'],
@@ -129,9 +182,9 @@ export default function CourseEditor() {
   }
 
   function addTopic() {
-    const title = newTopicTitle.trim()
-    if (!title) return
-    const baseSlug = slugify(title) || `tema-${topics.length + 1}`
+    const topicTitle = newTopicTitle.trim()
+    if (!topicTitle) return
+    const baseSlug = slugify(topicTitle) || `tema-${topics.length + 1}`
     let candidate = baseSlug
     let suffix = 2
     const taken = new Set(topics.map((topic) => topic.slug))
@@ -142,14 +195,28 @@ export default function CourseEditor() {
     const key = nextTopicKey()
     setTopics((current) => [
       ...current,
-      { key, title, slug: candidate, excerpt: '', content: '' },
+      {
+        key,
+        title: topicTitle,
+        slug: candidate,
+        excerpt: '',
+        content: '',
+        pdfUrl: null,
+        pdfSource: 'auto' as const,
+      },
     ])
     setNewTopicTitle('')
     setActiveDoc(key)
   }
 
   function removeTopic(key: string) {
-    setTopics((current) => current.filter((topic) => topic.key !== key))
+    setTopics((current) => {
+      const target = current.find((topic) => topic.key === key)
+      if (target) {
+        setRemovedSlugs((slugs) => [...slugs, target.slug])
+      }
+      return current.filter((topic) => topic.key !== key)
+    })
     if (activeDoc === key) {
       setActiveDoc(INTRO_KEY)
     }
@@ -173,9 +240,190 @@ export default function CourseEditor() {
     )
   }
 
+  function updateTopic(key: string, patch: Partial<DraftTopic>) {
+    setTopics((current) =>
+      current.map((topic) => (topic.key === key ? { ...topic, ...patch } : topic)),
+    )
+  }
+
+  function fail(error: unknown) {
+    setFormError(
+      error instanceof ApiError ? error.message : 'No se pudo guardar. Inténtalo de nuevo.',
+    )
+  }
+
+  function courseInput() {
+    return {
+      title: title.trim(),
+      slug: slugValue.trim() || slugify(title),
+      excerpt: excerpt.trim() || undefined,
+      level: level || undefined,
+      duration: duration.trim() || undefined,
+      cover_image: coverImage.trim() || undefined,
+      visibility: visibility as 'PUBLIC' | 'PRIVATE' | 'PROTECTED',
+      content_md: introContent.trim() === '' ? '# ' : introContent,
+      tags,
+    }
+  }
+
+  async function persistTopics(courseSlug: string, current: DraftTopic[]) {
+    for (const topic of current) {
+      if (topic.id === undefined) {
+        await createTopic(courseSlug, {
+          title: topic.title || '(sin título)',
+          slug: topic.slug,
+          excerpt: topic.excerpt || undefined,
+          content_md: topic.content.trim() === '' ? '# ' : topic.content,
+        })
+      } else {
+        await updateTopicApi(courseSlug, topic.slug, {
+          title: topic.title || '(sin título)',
+          excerpt: topic.excerpt || undefined,
+          content_md: topic.content,
+        })
+      }
+    }
+    const fresh = await getAdminCourse(courseSlug)
+    const ids = fresh.course.topics.map((row) => row.id)
+    if (ids.length > 0) {
+      const { reorderTopics } = await import('@/lib/adminApi')
+      await reorderTopics(courseSlug, ids)
+    }
+  }
+
+  async function handleSave() {
+    const input = courseInput()
+    if (!input.title || !input.slug) {
+      setFormError('El curso necesita título y slug.')
+      return
+    }
+    setFormError(null)
+    setFormOk(null)
+    setPending(true)
+    try {
+      if (isNew) {
+        const created = await createCourse(input)
+        await persistTopics(created.course.slug, topics)
+        await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+        navigate(`/admin/cursos/${created.course.slug}`, { replace: true })
+        return
+      }
+      const targetSlug = slug as string
+      for (const removed of removedSlugs) {
+        await deleteTopic(targetSlug, removed).catch(() => undefined)
+      }
+      await updateCourse(targetSlug, input)
+      await persistTopics(input.slug, topics)
+      const finalSlug = input.slug
+      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin-course', targetSlug] })
+      setRemovedSlugs([])
+      setFormOk('Guardado.')
+      if (finalSlug !== targetSlug) {
+        navigate(`/admin/cursos/${finalSlug}`, { replace: true })
+      }
+    } catch (error) {
+      fail(error)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function handlePublish() {
+    if (isNew || !slug) return
+    setFormError(null)
+    setPending(true)
+    try {
+      const result = await publishCourse(slug)
+      setStatus('PUBLISHED')
+      setFormOk(
+        result.pdfRegenerated > 0
+          ? `Publicado. PDFs regenerados: ${result.pdfRegenerated}.`
+          : 'Publicado.',
+      )
+      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+    } catch (error) {
+      fail(error)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function handleArchive() {
+    if (isNew || !slug) return
+    setFormError(null)
+    setPending(true)
+    try {
+      await archiveCourse(slug)
+      setStatus('ARCHIVED')
+      setFormOk('Archivado.')
+      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+    } catch (error) {
+      fail(error)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function handleRestore() {
+    if (isNew || !slug) return
+    setFormError(null)
+    setPending(true)
+    try {
+      await restoreCourse(slug)
+      setStatus('DRAFT')
+      setFormOk('Restaurado como borrador.')
+      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+    } catch (error) {
+      fail(error)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (isNew || !slug) return
+    if (!window.confirm(`¿Borrar "${title || slug}"? Se puede recuperar restaurando.`)) return
+    setFormError(null)
+    setPending(true)
+    try {
+      await deleteCourse(slug)
+      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+      navigate('/admin/cursos', { replace: true })
+    } catch (error) {
+      fail(error)
+      setPending(false)
+    }
+  }
+
+  if (!isNew && courseQuery.isPending) {
+    return <p role="status">Cargando curso…</p>
+  }
+
+  if (!isNew && (courseQuery.isError || !courseQuery.data)) {
+    return (
+      <p role="alert">
+        No se pudo cargar el curso.{' '}
+        <button type="button" onClick={() => courseQuery.refetch()}>
+          Reintentar
+        </button>
+      </p>
+    )
+  }
+
   return (
     <div>
       <AdminPageHeader title={isNew ? 'Nuevo curso' : 'Editar curso'} />
+      {formError ? (
+        <p className={styles.formError} role="alert">
+          {formError}
+        </p>
+      ) : null}
+      {formOk ? (
+        <p className={styles.formOk} role="status">
+          {formOk}
+        </p>
+      ) : null}
 
       <h2 className={styles.zoneTitle}>Datos del curso</h2>
       <div className={styles.grid}>
@@ -260,6 +508,26 @@ export default function CourseEditor() {
             onChange={(event) => setCoverImage(event.target.value)}
             placeholder="https://…"
           />
+          <label className={styles.uploadLabel}>
+            o sube una imagen
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              className={styles.uploadInput}
+              onChange={async (event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (!file) return
+                setFormError(null)
+                try {
+                  const uploaded = await uploadImageFile(file)
+                  setCoverImage(uploaded.url)
+                } catch {
+                  setFormError('No se pudo subir la imagen.')
+                }
+              }}
+            />
+          </label>
         </div>
       </div>
 
@@ -411,6 +679,21 @@ export default function CourseEditor() {
         ))}
       </div>
 
+      {activeTopic ? (
+        <>
+          <h2 className={styles.zoneTitle}>PDF del tema</h2>
+          <TopicPdf
+            courseSlug={slugValue || slug || 'nuevo'}
+            topicSlug={activeTopic.slug}
+            topicTitle={activeTopic.title || '(sin título)'}
+            pdfUrl={activeTopic.pdfUrl}
+            pdfSource={activeTopic.pdfSource}
+            onSourceChange={(pdfSource) => updateTopic(activeTopic.key, { pdfSource })}
+            onPdfUrl={(pdfUrl) => updateTopic(activeTopic.key, { pdfUrl })}
+          />
+        </>
+      ) : null}
+
       <div className={styles.split}>
         <div className={styles.field}>
           <div className={styles.editorHead}>
@@ -450,15 +733,30 @@ export default function CourseEditor() {
       </div>
 
       <div className={styles.actions}>
-        <Button variant="secondary" disabled title={BACKEND_PENDING}>
-          Guardar borrador
+        <Button variant="secondary" onClick={handleSave} disabled={pending}>
+          {pending ? 'Guardando…' : 'Guardar borrador'}
         </Button>
-        <Button variant="primary" disabled title={BACKEND_PENDING}>
-          Publicar
-        </Button>
-        <Button variant="secondary" disabled title={BACKEND_PENDING}>
-          Archivar
-        </Button>
+        {!isNew && status === 'ARCHIVED' ? (
+          <Button variant="secondary" onClick={handleRestore} disabled={pending}>
+            Restaurar
+          </Button>
+        ) : (
+          <Button variant="primary" onClick={handlePublish} disabled={pending || isNew}>
+            Publicar
+          </Button>
+        )}
+        {!isNew && (
+          <>
+            {status !== 'ARCHIVED' ? (
+              <Button variant="secondary" onClick={handleArchive} disabled={pending}>
+                Archivar
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={handleDelete} disabled={pending}>
+              Borrar
+            </Button>
+          </>
+        )}
       </div>
     </div>
   )
