@@ -5,7 +5,6 @@ import styles from './AdminLayout.module.css'
 const adminNav = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/cursos', label: 'Cursos', end: false },
-  { to: '/admin/materias', label: 'Materias', end: false },
   { to: '/admin/imagenes', label: 'Imágenes', end: false },
   { to: '/admin/usuarios', label: 'Usuarios', end: false },
 ]

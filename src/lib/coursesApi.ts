@@ -4,8 +4,6 @@ export interface ApiCourseListItem {
   slug: string
   title: string
   excerpt: string | null
-  subject: string | null
-  topic: string | null
   published_at: string | null
 }
 
@@ -21,23 +19,13 @@ export interface ApiCourseDetail {
   title: string
   excerpt: string | null
   content_html?: string
-  subject: string | null
-  topic: string | null
   published_at?: string | null
   teaser?: boolean
 }
 
-export interface ApiSubject {
-  id: number
-  name: string
-  slug: string
-  description: string | null
-  cover_image: string | null
-}
-
 export interface CourseFilters {
   q?: string
-  subject?: string
+  tag?: string
   page?: number
 }
 
@@ -46,8 +34,8 @@ export function getCourses(filters: CourseFilters = {}): Promise<ApiCourseList> 
   if (filters.q?.trim()) {
     params.set('q', filters.q.trim())
   }
-  if (filters.subject) {
-    params.set('subject', filters.subject)
+  if (filters.tag) {
+    params.set('tag', filters.tag)
   }
   if (filters.page) {
     params.set('page', String(filters.page))
@@ -75,8 +63,4 @@ export function getCourseNeighbors(slug: string): Promise<{
   next: { slug: string; title: string } | null
 }> {
   return api.get(`/api/courses/${encodeURIComponent(slug)}/neighbors`)
-}
-
-export function getSubjects(): Promise<{ subjects: ApiSubject[] }> {
-  return api.get<{ subjects: ApiSubject[] }>('/api/subjects')
 }

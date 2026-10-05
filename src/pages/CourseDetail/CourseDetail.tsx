@@ -90,14 +90,6 @@ export default function CourseDetail() {
       <div className={styles.layout}>
         <div className={styles.main}>
           <header className={styles.header}>
-            <p className={styles.badges}>
-              {course.subject ? (
-                <span className={styles.badge}>{course.subject}</span>
-              ) : null}
-              {course.topic ? (
-                <span className={styles.badgeMuted}>{course.topic}</span>
-              ) : null}
-            </p>
             <h1 className={styles.title}>{course.title}</h1>
             {course.excerpt ? (
               <p className={styles.lead}>{course.excerpt}</p>
@@ -139,18 +131,6 @@ export default function CourseDetail() {
           <div className={styles.card}>
             <h2 className={styles.cardTitle}>El curso incluye</h2>
             <dl className={styles.facts}>
-              {course.subject ? (
-                <div className={styles.fact}>
-                  <dt>Materia</dt>
-                  <dd>{course.subject}</dd>
-                </div>
-              ) : null}
-              {course.topic ? (
-                <div className={styles.fact}>
-                  <dt>Tema</dt>
-                  <dd>{course.topic}</dd>
-                </div>
-              ) : null}
               {course.published_at ? (
                 <div className={styles.fact}>
                   <dt>Actualizado</dt>

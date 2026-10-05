@@ -13,7 +13,6 @@ import CourseEditor from '@/pages/Admin/CourseEditor/CourseEditor'
 import CourseList from '@/pages/Admin/CourseList/CourseList'
 import Dashboard from '@/pages/Admin/Dashboard/Dashboard'
 import Files from '@/pages/Admin/Files/Files'
-import Subjects from '@/pages/Admin/Subjects/Subjects'
 import Users from '@/pages/Admin/Users/Users'
 
 export const router = createBrowserRouter([
@@ -48,7 +47,6 @@ export const router = createBrowserRouter([
           { path: 'cursos', element: <CourseList /> },
           { path: 'cursos/nuevo', element: <CourseEditor /> },
           { path: 'cursos/:slug', element: <CourseEditor /> },
-          { path: 'materias', element: <Subjects /> },
           { path: 'imagenes', element: <Files /> },
           { path: 'usuarios', element: <Users /> },
         ],

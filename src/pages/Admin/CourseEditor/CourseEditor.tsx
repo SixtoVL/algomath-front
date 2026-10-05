@@ -3,7 +3,7 @@ import { Suspense, lazy, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import Button from '@/components/Button/Button'
-import { BACKEND_PENDING, getAdminSubjects, getAdminTags } from '@/lib/adminApi'
+import { BACKEND_PENDING, getAdminTags } from '@/lib/adminApi'
 import styles from './CourseEditor.module.css'
 
 const MarkdownPreview = lazy(
@@ -35,24 +35,14 @@ export default function CourseEditor() {
   const [title, setTitle] = useState(isNew ? '' : (slug ?? ''))
   const [slugValue, setSlugValue] = useState(isNew ? '' : (slug ?? ''))
   const [excerpt, setExcerpt] = useState('')
-  const [subject, setSubject] = useState('')
-  const [topic, setTopic] = useState('')
   const [visibility, setVisibility] = useState('PRIVATE')
   const [tags, setTags] = useState<string[]>([])
   const [content, setContent] = useState(isNew ? '' : SAMPLE)
 
-  const subjectsQuery = useQuery({
-    queryKey: ['admin-subjects'],
-    queryFn: getAdminSubjects,
-  })
   const tagsQuery = useQuery({
     queryKey: ['admin-tags'],
     queryFn: getAdminTags,
   })
-
-  const topics =
-    subjectsQuery.data?.find((subjectItem) => subjectItem.slug === subject)
-      ?.topics ?? []
 
   const wordCount = content
     .trim()
@@ -129,48 +119,6 @@ export default function CourseEditor() {
       </div>
 
       <div className={styles.grid}>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="editor-subject">
-            Materia
-          </label>
-          <select
-            id="editor-subject"
-            className={styles.input}
-            value={subject}
-            onChange={(event) => {
-              setSubject(event.target.value)
-              setTopic('')
-            }}
-          >
-            <option value="">Sin materia</option>
-            {subjectsQuery.data?.map((subjectItem) => (
-              <option key={subjectItem.id} value={subjectItem.slug}>
-                {subjectItem.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="editor-topic">
-            Tema
-          </label>
-          <select
-            id="editor-topic"
-            className={styles.input}
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-            disabled={topics.length === 0}
-          >
-            <option value="">Sin tema</option>
-            {topics.map((topicItem) => (
-              <option key={topicItem.id} value={topicItem.slug}>
-                {topicItem.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
         <div className={styles.field}>
           <label className={styles.label} htmlFor="editor-visibility">
             Visibilidad

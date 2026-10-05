@@ -83,7 +83,7 @@ src/
 │   ├── Profile/          /perfil bajo RequireAuth (nombre + avatar URL)
 │   ├── Admin/            /admin bajo RequireAdmin (mocks hasta M5-back)
 │   │                     Dashboard, CourseList, CourseEditor (lazy),
-│   │                     Subjects, Files y Users privados
+│   │                     Files y Users privados
 │   └── NotFound/         página 404, sin componentes privados
 │
 ├── lib/                  cliente API y lógica compartida

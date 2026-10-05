@@ -1,35 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import { useDeferredValue, useState } from 'react'
 import CourseCard from '@/components/CourseCard/CourseCard'
-import { getCourses, getSubjects } from '@/lib/coursesApi'
+import { getCourses } from '@/lib/coursesApi'
 import styles from './Courses.module.css'
 
 export default function Courses() {
   const [query, setQuery] = useState('')
-  const [subject, setSubject] = useState('')
   const deferredQuery = useDeferredValue(query.trim())
 
-  const subjectsQuery = useQuery({
-    queryKey: ['subjects'],
-    queryFn: getSubjects,
-    staleTime: 10 * 60 * 1000,
-  })
-
   const coursesQuery = useQuery({
-    queryKey: ['courses', deferredQuery, subject],
-    queryFn: () =>
-      getCourses({
-        q: deferredQuery || undefined,
-        subject: subject || undefined,
-      }),
+    queryKey: ['courses', deferredQuery],
+    queryFn: () => getCourses({ q: deferredQuery || undefined }),
   })
 
   const total = coursesQuery.data?.total ?? 0
-  const hasFilters = query.trim() !== '' || subject !== ''
+  const hasFilters = query.trim() !== ''
 
   function clearFilters() {
     setQuery('')
-    setSubject('')
   }
 
   return (
@@ -38,7 +26,7 @@ export default function Courses() {
         <p className={styles.eyebrow}>Knowledge base</p>
         <h1 className={styles.title}>Cursos</h1>
         <p className={styles.lead}>
-          Cursos con temario, fórmulas y código, organizados por materia.
+          Cursos con fórmulas y código. Usa el buscador para filtrar.
         </p>
       </header>
 
@@ -56,25 +44,6 @@ export default function Courses() {
             placeholder="Límites, matrices, Bayes…"
             autoComplete="off"
           />
-        </div>
-
-        <div className={styles.search}>
-          <label className={styles.label} htmlFor="course-subject">
-            Materia
-          </label>
-          <select
-            id="course-subject"
-            className={styles.input}
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
-          >
-            <option value="">Todas las materias</option>
-            {subjectsQuery.data?.subjects.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.name}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
