@@ -146,10 +146,15 @@ marketing (`Intro`, `Plans`) siguen en `content/` local: no necesitan backend.
 ## Rutas protegidas
 
 `src/app/guards.tsx` expone `RequireAuth` (redirige a `/login` si
-`GET /api/auth/me` da 401), `RequireAdmin` (además exige rol ADMIN) y
-`RequireAnon` (redirige a `/cursos` si hay sesión: `/` y `/about` son solo
-para visitantes).
+`GET /api/auth/me` da 401) y `RequireAdmin` (además exige rol ADMIN).
 La sesión vive en cookies httpOnly: el front nunca toca tokens.
+
+> Nota: existió un tercer guard, `RequireAnon`, que redirigía a `/cursos`
+> cuando había sesión (ocultaba `/` y `/about` a logueados). Se revertió
+> porque su presencia coincidió con un loop de refetches de sesión sin
+> mecanismo identificado en el código. No reintroducirlo sin una prueba de
+> regresión (una pestaña fresca no debe pasar de un puñado de requests a
+> `/api/auth/me`).
 
 **Regla dura:** un componente dentro de `pages/<Página>/components/` no se
 importa desde ninguna otra página. Si otra página lo necesita, se mueve a
@@ -283,6 +288,11 @@ strict: true            activo en tsconfig.app.json. Sin any implícito.
 El alias se configura en dos sitios: `tsconfig.app.json`
 (`paths: { "@/*": ["./src/*"] }`, sin `baseUrl`, deprecado en TS6) y
 `vite.config.ts` (`resolve.alias` con `fileURLToPath(new URL('./src', import.meta.url))`).
+
+`vite.config.ts` también excluye `shiki` y `@shikijs/rehype` de
+`optimizeDeps`: sus cientos de módulos atascan al pre-empaquetador en dev
+y provocaban un ciclo de recargas que inundaba `/api/auth/me` hasta agotar
+el rate limit. Se cargan como ESM nativo sin optimizar.
 
 Los tipos de las respuestas de la API se declaran en el frontend, siguiendo el
 contrato. No se importa código ni tipos del backend: la separación entre

@@ -15,4 +15,9 @@ export default defineConfig({
       '/api': 'http://localhost:3000',
     },
   },
+  optimizeDeps: {
+    // shiki expone cientos de módulos (lenguajes/temas) que atascan al
+    // pre-empaquetador en dev. Se cargan como ESM nativo sin optimizar.
+    exclude: ['shiki', '@shikijs/rehype'],
+  },
 })

@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router'
-import { RequireAdmin, RequireAnon, RequireAuth } from './guards'
+import { RequireAdmin, RequireAuth } from './guards'
 import AdminLayout from '@/layouts/AdminLayout/AdminLayout'
 import RootLayout from '@/layouts/RootLayout/RootLayout'
 import About from '@/pages/About/About'
@@ -20,22 +20,12 @@ export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
+      { index: true, element: <Home /> },
+      { path: 'about', element: <About /> },
       { path: 'cursos', element: <Courses /> },
       { path: 'cursos/:slug', element: <CourseDetail /> },
       { path: 'login', element: <Login /> },
       { path: '*', element: <NotFound /> },
-    ],
-  },
-  {
-    element: <RequireAnon />,
-    children: [
-      {
-        element: <RootLayout />,
-        children: [
-          { index: true, element: <Home /> },
-          { path: 'about', element: <About /> },
-        ],
-      },
     ],
   },
   {

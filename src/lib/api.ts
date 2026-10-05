@@ -41,12 +41,23 @@ function toApiError(status: number, body: unknown): ApiError {
   return new ApiError(status, 'UNKNOWN', `Error ${status} del servidor`)
 }
 
+const REQUEST_TIMEOUT_MS = 15_000
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...init.headers },
-    ...init,
-  })
+  let response: Response
+  try {
+    response = await fetch(path, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...init.headers },
+      ...init,
+      signal: init.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new ApiError(0, 'TIMEOUT', 'El servidor no responde. Inténtalo de nuevo.')
+    }
+    throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor.')
+  }
   const body = await parseBody(response)
   if (!response.ok) {
     throw toApiError(response.status, body)
