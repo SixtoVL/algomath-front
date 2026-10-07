@@ -2,6 +2,16 @@
   display: grid;
   gap: var(--space-8);
   padding-bottom: var(--space-8);
+  width: min(110rem, calc(100vw - 4rem));
+  max-width: none;
+  margin-left: calc(50% - min(55rem, calc(50vw - 2rem)));
+}
+
+@media (max-width: 63.99rem) {
+  .page {
+    width: 100%;
+    margin-left: 0;
+  }
 }
 
 .status {
@@ -38,6 +48,7 @@
 .breadcrumb {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   flex-wrap: wrap;
   font-size: var(--font-size-sm);
@@ -63,21 +74,31 @@
 
 .layout {
   display: grid;
-  gap: var(--space-12);
+  gap: var(--space-8);
 }
 
 .main {
   display: grid;
   gap: var(--space-8);
   align-content: start;
+  justify-items: center;
   min-width: 0;
   max-width: 44rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+@media (min-width: 64rem) {
+  .main {
+    max-width: 70rem;
+  }
 }
 
 .header {
   display: grid;
   gap: var(--space-4);
-  justify-items: start;
+  justify-items: center;
+  text-align: center;
 }
 
 .title {
@@ -104,6 +125,7 @@
 .tabs {
   display: flex;
   gap: var(--space-2);
+  justify-content: center;
 }
 
 .tab {
@@ -125,4 +147,24 @@
   color: var(--color-accent);
   background: var(--color-accent-subtle);
   border-color: var(--color-accent-border);
+}
+
+/* Studio del PDF: papel centrado + rieles laterales reservados
+   para la futura cinta de herramientas (PDFV-01…04). */
+.pdfStudio {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+@media (min-width: 80rem) {
+  .pdfStudio {
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) minmax(0, 12rem);
+    align-items: start;
+  }
+}
+
+.rail {
+  min-width: 0;
+  min-height: 1rem;
 }

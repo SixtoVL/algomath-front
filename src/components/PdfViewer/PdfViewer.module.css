@@ -1,6 +1,9 @@
 .viewer {
   display: grid;
   gap: var(--space-4);
+  width: 100%;
+  max-width: 55rem;
+  margin: 0 auto;
 }
 
 .status {

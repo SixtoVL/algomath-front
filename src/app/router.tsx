@@ -8,6 +8,8 @@ import Courses from '@/pages/Courses/Courses'
 import Home from '@/pages/Home/Home'
 import Login from '@/pages/Login/Login'
 import NotFound from '@/pages/NotFound/NotFound'
+import NotebookDetail from '@/pages/NotebookDetail/NotebookDetail'
+import Notebooks from '@/pages/Notebooks/Notebooks'
 import Profile from '@/pages/Profile/Profile'
 import TopicDetail from '@/pages/TopicDetail/TopicDetail'
 import CourseEditor from '@/pages/Admin/CourseEditor/CourseEditor'
@@ -34,7 +36,11 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <RootLayout />,
-        children: [{ path: 'perfil', element: <Profile /> }],
+        children: [
+          { path: 'perfil', element: <Profile /> },
+          { path: 'cuadernos', element: <Notebooks /> },
+          { path: 'cuadernos/:id', element: <NotebookDetail /> },
+        ],
       },
     ],
   },

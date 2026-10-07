@@ -6,6 +6,7 @@ import PdfViewer from '@/components/PdfViewer/PdfViewer'
 import PrevNext from '@/components/PrevNext/PrevNext'
 import { ApiError } from '@/lib/api'
 import { getTopic } from '@/lib/coursesApi'
+import { stripDuplicateHeading } from '@/lib/stripDuplicateHeading'
 import NotFound from '@/pages/NotFound/NotFound'
 import styles from './TopicDetail.module.css'
 
@@ -82,9 +83,6 @@ export default function TopicDetail() {
         <div className={styles.main}>
           <header className={styles.header}>
             <h1 className={styles.title}>{topic.title}</h1>
-            {topic.excerpt ? (
-              <p className={styles.lead}>{topic.excerpt}</p>
-            ) : null}
           </header>
 
           {topic.teaser || (!topic.content_html && !hasPdf) ? (
@@ -116,13 +114,17 @@ export default function TopicDetail() {
                 </div>
               ) : null}
               {tab === 'pdf' && hasPdf && topic.pdf_url ? (
-                <PdfViewer
-                  key={topic.pdf_url}
-                  url={topic.pdf_url}
-                  title={topic.title}
-                />
+                <div className={styles.pdfStudio}>
+                  <div className={styles.rail} aria-hidden="true" data-future="pdf-tools-left" />
+                  <PdfViewer
+                    key={topic.pdf_url}
+                    url={topic.pdf_url}
+                    title={topic.title}
+                  />
+                  <div className={styles.rail} aria-hidden="true" data-future="pdf-tools-right" />
+                </div>
               ) : topic.content_html ? (
-                <CourseBody html={topic.content_html} />
+                <CourseBody html={stripDuplicateHeading(topic.content_html, topic.title)} />
               ) : null}
             </>
           )}

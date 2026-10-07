@@ -14,6 +14,7 @@ const publicNavItems = [
 const memberNavItems = [
   { to: '/', label: 'Inicio', end: true },
   { to: '/cursos', label: 'Cursos', end: false },
+  { to: '/cuadernos', label: 'Cuadernos', end: false },
 ]
 
 export default function RootLayout() {

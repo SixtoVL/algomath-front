@@ -1,0 +1,117 @@
+.rail {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.pens {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pen {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.penOn {
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  border-color: var(--color-accent-border);
+}
+
+.sliderRow {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+
+.preview {
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.previewLine {
+  border-radius: 9999px;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+}
+
+.swatch {
+  aspect-ratio: 1;
+  border: 1px solid rgb(15 30 51 / 0.2);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  padding: 0;
+}
+
+.swatchOn {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.action {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.compact {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.compact .swatches {
+  grid-template-columns: repeat(14, 1.25rem);
+}
+
+.compact .pens,
+.compact .actions {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+}

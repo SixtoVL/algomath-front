@@ -1,7 +1,9 @@
 .body {
   display: grid;
   gap: var(--space-4);
-  max-width: 44rem;
+  width: 100%;
+  max-width: 62rem;
+  margin: 0 auto;
   overflow-wrap: break-word;
 }
 

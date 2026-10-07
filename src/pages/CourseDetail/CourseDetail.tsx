@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
 import CourseBody from '@/components/CourseBody/CourseBody'
 import CourseCard from '@/components/CourseCard/CourseCard'
@@ -8,12 +8,17 @@ import PrevNext from '@/components/PrevNext/PrevNext'
 import Section from '@/components/Section/Section'
 import { ApiError } from '@/lib/api'
 import { getCourse, getCourseNeighbors, getRelatedCourses } from '@/lib/coursesApi'
+import { ensureCourseNotebook, getCourseNotebook } from '@/lib/notebooks'
 import { portfolio } from '@/content/portfolio'
 import NotFound from '@/pages/NotFound/NotFound'
 import styles from './CourseDetail.module.css'
 
 export default function CourseDetail() {
   const { slug = '' } = useParams()
+  const navigate = useNavigate()
+  const [notebookVersion, setNotebookVersion] = useState(0)
+
+  void notebookVersion
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -66,6 +71,13 @@ export default function CourseDetail() {
   }
 
   const course = detailQuery.data.course
+  const courseNotebook = getCourseNotebook(course.slug)
+
+  function handleNotebook() {
+    const notebook = ensureCourseNotebook(course.slug, course.title)
+    setNotebookVersion((v) => v + 1)
+    navigate(`/cuadernos/${notebook.id}`)
+  }
 
   return (
     <div className={styles.page}>
@@ -186,6 +198,20 @@ export default function CourseDetail() {
             <div className={styles.actions}>
               <Button href="/about#contacto" variant="secondary" size="sm">
                 Hablemos
+              </Button>
+            </div>
+          </div>
+
+          <div className={styles.card}>
+            <h2 className={styles.cardTitle}>Mi cuaderno</h2>
+            {courseNotebook ? (
+              <p className={styles.role}>{courseNotebook.pages.length} páginas en este curso</p>
+            ) : (
+              <p className={styles.role}>Apunta mientras lees cada tema.</p>
+            )}
+            <div className={styles.actions}>
+              <Button onClick={handleNotebook} variant="secondary" size="sm">
+                {courseNotebook ? 'Abrir mi cuaderno' : 'Crear cuaderno para este curso'}
               </Button>
             </div>
           </div>
