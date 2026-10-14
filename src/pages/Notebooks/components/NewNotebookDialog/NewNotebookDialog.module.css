@@ -1,0 +1,41 @@
+.dialog {
+  margin: auto;
+  max-width: min(24rem, 90vw);
+  max-height: 90vh;
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background: rgb(15 30 51 / 0.5);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+  min-width: min(22rem, 80vw);
+  padding: var(--space-6);
+}
+
+.title {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.input {
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}

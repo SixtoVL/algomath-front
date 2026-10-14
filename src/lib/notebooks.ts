@@ -1,42 +1,15 @@
-import { LEGACY_H, LEGACY_W } from './inkTools'
+import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 
-export type InkTool = 'pen' | 'highlight' | 'eraser'
-
-export interface InkPoint {
-  x: number
-  y: number
-}
-
-export interface InkStroke {
-  id: string
-  tool: InkTool
-  color: string
-  size: number
-  pen?: string
-  points: InkPoint[]
-  page: number
-}
-
-export interface TextNote {
-  id: string
-  x: number
-  y: number
-  text: string
-  color: string
-}
+export type { ExcalidrawElement }
 
 export interface NotebookPage {
   id: string
   notebookId: string
   topicSlug: string | null
   topicTitle: string | null
-  /** Conservado por compatibilidad; fase pizarra: se auto-migra a cuadro de texto. */
-  markdown: string
-  strokes: InkStroke[]
-  texts: TextNote[]
+  /** Escena Excalidraw (elementos). Formato viejo de trazos descartado en v3. */
+  elements: ExcalidrawElement[]
   updatedAt: string
-  /** 2 = coords de mundo (px) + markdown migrado. Ausente = formato 0-1 antiguo. */
-  v?: number
 }
 
 export interface Notebook {
@@ -47,7 +20,11 @@ export interface Notebook {
   createdAt: string
   updatedAt: string
   pages: NotebookPage[]
+  pinned: boolean
+  sortOrder: number
 }
+
+export type NotebookSort = 'manual' | 'recent' | 'name' | 'course'
 
 const STORAGE_KEY = 'algomath.notebooks.v1'
 
@@ -59,6 +36,12 @@ function now(): string {
   return new Date().toISOString()
 }
 
+function isScenePage(page: unknown): page is NotebookPage {
+  if (typeof page !== 'object' || page === null) return false
+  const candidate = page as { elements?: unknown }
+  return Array.isArray(candidate.elements)
+}
+
 function readAll(): Notebook[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -66,11 +49,26 @@ function readAll(): Notebook[] {
     const parsed = JSON.parse(raw) as Notebook[]
     if (!Array.isArray(parsed)) return []
     let changed = false
-    for (const notebook of parsed) {
-      for (const page of notebook.pages) {
-        if (migratePage(page)) changed = true
+    parsed.forEach((notebook, index) => {
+      if (typeof notebook.pinned !== 'boolean') {
+        notebook.pinned = false
+        changed = true
       }
-    }
+      if (typeof notebook.sortOrder !== 'number') {
+        notebook.sortOrder = index
+        changed = true
+      }
+      if (!Array.isArray(notebook.pages)) {
+        notebook.pages = []
+        changed = true
+        return
+      }
+      const kept = notebook.pages.filter(isScenePage)
+      if (kept.length !== notebook.pages.length) {
+        notebook.pages = kept
+        changed = true
+      }
+    })
     if (changed) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed))
@@ -84,43 +82,26 @@ function readAll(): Notebook[] {
   }
 }
 
-/**
- * Migra una página del formato antiguo (puntos 0-1 + markdown) al formato
- * pizarra (mundo en px + cuadros de texto). Devuelve true si cambió algo.
- */
-function migratePage(page: NotebookPage): boolean {
-  if (page.v === 2) return false
-  let changed = false
-  const legacy = page.strokes.length > 0 && page.strokes.every((s) => s.points.every((p) => p.x <= 1 && p.y <= 1))
-  if (legacy) {
-    for (const stroke of page.strokes) {
-      for (const point of stroke.points) {
-        point.x *= LEGACY_W
-        point.y *= LEGACY_H
-      }
-    }
-    for (const text of page.texts) {
-      text.x *= LEGACY_W
-      text.y *= LEGACY_H
-    }
-    changed = true
-  }
-  const body = page.markdown.trim()
-  if (body !== '') {
-    page.texts.push({ id: uid(), x: 80, y: 80, text: page.markdown, color: '#111827' })
-    page.markdown = ''
-    changed = true
-  }
-  page.v = 2
-  return changed || page.v === 2
-}
-
 function writeAll(notebooks: Notebook[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(notebooks))
 }
 
-export function listNotebooks(): Notebook[] {
-  return readAll().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+export function listNotebooks(sort: NotebookSort = 'manual'): Notebook[] {
+  const notebooks = readAll()
+  const pinnedFirst = (a: Notebook, b: Notebook) => Number(b.pinned) - Number(a.pinned)
+  switch (sort) {
+    case 'recent':
+      return notebooks.sort((a, b) => pinnedFirst(a, b) || b.updatedAt.localeCompare(a.updatedAt))
+    case 'name':
+      return notebooks.sort((a, b) => pinnedFirst(a, b) || a.title.localeCompare(b.title, 'es'))
+    case 'course':
+      return notebooks.sort(
+        (a, b) => pinnedFirst(a, b) || (a.courseTitle ?? 'zzz').localeCompare(b.courseTitle ?? 'zzz', 'es'),
+      )
+    case 'manual':
+    default:
+      return notebooks.sort((a, b) => pinnedFirst(a, b) || a.sortOrder - b.sortOrder)
+  }
 }
 
 export function getNotebook(id: string): Notebook | null {
@@ -143,6 +124,8 @@ export function ensureCourseNotebook(courseSlug: string, courseTitle: string): N
     createdAt: now(),
     updatedAt: now(),
     pages: [],
+    pinned: false,
+    sortOrder: notebooks.length,
   }
   notebooks.push(notebook)
   writeAll(notebooks)
@@ -159,6 +142,8 @@ export function createNotebook(title: string): Notebook {
     createdAt: now(),
     updatedAt: now(),
     pages: [],
+    pinned: false,
+    sortOrder: notebooks.length,
   }
   notebooks.push(notebook)
   writeAll(notebooks)
@@ -179,9 +164,31 @@ export function deleteNotebook(id: string): void {
   writeAll(readAll().filter((n) => n.id !== id))
 }
 
+export function togglePin(id: string): Notebook | null {
+  const notebooks = readAll()
+  const found = notebooks.find((n) => n.id === id)
+  if (!found) return null
+  found.pinned = !found.pinned
+  found.updatedAt = now()
+  writeAll(notebooks)
+  return found
+}
+
+export function reorderNotebooks(idsInOrder: string[]): void {
+  const notebooks = readAll()
+  const order = new Map(idsInOrder.map((id, index) => [id, index]))
+  for (const notebook of notebooks) {
+    const position = order.get(notebook.id)
+    if (position !== undefined) {
+      notebook.sortOrder = position
+    }
+  }
+  writeAll(notebooks)
+}
+
 export function addPage(
   notebookId: string,
-  init: { topicSlug?: string | null; topicTitle?: string | null; markdown?: string } = {},
+  init: { topicSlug?: string | null; topicTitle?: string | null } = {},
 ): NotebookPage | null {
   const notebooks = readAll()
   const notebook = notebooks.find((n) => n.id === notebookId)
@@ -191,11 +198,8 @@ export function addPage(
     notebookId,
     topicSlug: init.topicSlug ?? null,
     topicTitle: init.topicTitle ?? null,
-    markdown: init.markdown ?? '',
-    strokes: [],
-    texts: [],
+    elements: [],
     updatedAt: now(),
-    v: 2,
   }
   notebook.pages.push(page)
   notebook.updatedAt = now()
@@ -203,19 +207,17 @@ export function addPage(
   return page
 }
 
-export function updatePage(
+export function updatePageScene(
   notebookId: string,
   pageId: string,
-  patch: Partial<Pick<NotebookPage, 'markdown' | 'strokes' | 'texts'>>,
+  elements: ExcalidrawElement[],
 ): NotebookPage | null {
   const notebooks = readAll()
   const notebook = notebooks.find((n) => n.id === notebookId)
   if (!notebook) return null
   const page = notebook.pages.find((p) => p.id === pageId)
   if (!page) return null
-  if (patch.markdown !== undefined) page.markdown = patch.markdown
-  if (patch.strokes !== undefined) page.strokes = patch.strokes
-  if (patch.texts !== undefined) page.texts = patch.texts
+  page.elements = elements
   page.updatedAt = now()
   notebook.updatedAt = now()
   writeAll(notebooks)

@@ -1,0 +1,16 @@
+.board {
+  min-width: 0;
+  height: calc(100vh - 13rem);
+  min-height: 26rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+}

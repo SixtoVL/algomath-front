@@ -1,0 +1,83 @@
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--transition),
+    transform var(--transition);
+}
+
+.cardPinned {
+  border-color: var(--color-accent-border);
+}
+
+.cardDragging {
+  opacity: 0.5;
+}
+
+.cover {
+  display: grid;
+  min-height: 7rem;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.coverEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 7rem;
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--color-text-inverse);
+  background: var(--gradient-accent);
+}
+
+.badgeRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.badge {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-full);
+}
+
+.pinBadge {
+  font-size: var(--font-size-sm);
+  color: var(--color-warning);
+}
+
+.title {
+  font-weight: 700;
+}
+
+.meta {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.renameInput {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+}
