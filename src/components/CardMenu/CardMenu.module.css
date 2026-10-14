@@ -23,6 +23,37 @@
   background: var(--color-accent-subtle);
 }
 
+.trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.triggerText {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-accent);
+  background: var(--color-bg);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    color var(--transition),
+    background-color var(--transition);
+}
+
+.triggerText:hover:not(:disabled) {
+  background: var(--color-accent-subtle);
+}
+
+.triggerText:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .menu {
   position: absolute;
   top: calc(100% + var(--space-1));

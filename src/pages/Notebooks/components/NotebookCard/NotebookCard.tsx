@@ -1,7 +1,7 @@
 import Button from '@/components/Button/Button'
 import SceneThumb from '@/components/SceneThumb/SceneThumb'
 import type { Notebook } from '@/lib/notebooks'
-import CardMenu from '../CardMenu/CardMenu'
+import CardMenu from '@/components/CardMenu/CardMenu'
 import styles from './NotebookCard.module.css'
 
 interface NotebookCardProps {

@@ -23,14 +23,13 @@ export default function SceneThumb({ elements, width = 160, height = 110, label 
       const target = canvasRef.current
       if (!target) return
       void module
-        .exportToCanvas(
+        .exportToCanvas({
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          elements as any,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          { exportBackground: true, viewBackgroundColor: '#ffffff' } as any,
-          {},
-          { exportBackground: true, viewBackgroundColor: '#ffffff' },
-        )
+          elements: elements as any,
+          appState: { exportBackground: true, viewBackgroundColor: '#ffffff' },
+          files: {},
+          exportPadding: 10,
+        })
         .then((exported: HTMLCanvasElement) => {
           if (cancelled) return
           const ctx = target.getContext('2d')

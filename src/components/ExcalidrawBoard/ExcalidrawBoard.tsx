@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import type { ExcalidrawElement } from '@/lib/notebooks'
+import type { ExcalidrawImperativeAPI } from './ExcalidrawLazy'
 import styles from './ExcalidrawBoard.module.css'
 
 const LazyExcalidraw = lazy(() =>
@@ -9,6 +10,7 @@ const LazyExcalidraw = lazy(() =>
 interface ExcalidrawBoardProps {
   elements: ExcalidrawElement[]
   onSceneChange: (elements: ExcalidrawElement[]) => void
+  onApi?: (api: ExcalidrawImperativeAPI | null) => void
 }
 
 function currentTheme(): 'dark' | 'light' {
@@ -19,14 +21,20 @@ function currentTheme(): 'dark' | 'light' {
   }
 }
 
-export default function ExcalidrawBoard({ elements, onSceneChange }: ExcalidrawBoardProps) {
+export default function ExcalidrawBoard({ elements, onSceneChange, onApi }: ExcalidrawBoardProps) {
   const timerRef = useRef<number | null>(null)
+  const onApiRef = useRef(onApi)
+
+  useEffect(() => {
+    onApiRef.current = onApi
+  }, [onApi])
 
   useEffect(
     () => () => {
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current)
       }
+      onApiRef.current?.(null)
     },
     [],
   )
@@ -46,6 +54,7 @@ export default function ExcalidrawBoard({ elements, onSceneChange }: ExcalidrawB
               onSceneChange(snapshot)
             }, 1000)
           }}
+          excalidrawAPI={(api) => onApiRef.current?.(api)}
           theme={currentTheme()}
           langCode="es-ES"
           validateEmbeddable={[

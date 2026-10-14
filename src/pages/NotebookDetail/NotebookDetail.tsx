@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
+import CardMenu from '@/components/CardMenu/CardMenu'
 import ExcalidrawBoard from '@/components/ExcalidrawBoard/ExcalidrawBoard'
 import NotFound from '@/pages/NotFound/NotFound'
+import type { ExcalidrawImperativeAPI } from '@/components/ExcalidrawBoard/ExcalidrawLazy'
+import type { LiveScene } from '@/lib/exportPdf'
 import { addPage, deletePage, getNotebook, updatePageScene } from '@/lib/notebooks'
 import type { ExcalidrawElement } from '@/lib/notebooks'
 import PageStrip from './components/PageStrip/PageStrip'
@@ -23,6 +26,9 @@ export default function NotebookDetail() {
   const [version, setVersion] = useState(0)
   const [activeIndex, setActiveIndex] = useState(0)
   const [thumbsOpen, setThumbsOpen] = useState(initialSidebarOpen)
+  const [exporting, setExporting] = useState<'page' | 'notebook' | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const apiRef = useRef<ExcalidrawImperativeAPI | null>(null)
   const notebook = getNotebook(id)
 
   function refresh() {
@@ -70,6 +76,70 @@ export default function NotebookDetail() {
       }
       return next
     })
+  }
+
+  function liveScene(): LiveScene | null {
+    const api = apiRef.current
+    if (!api) return null
+    return {
+      elements: [...api.getSceneElements()] as ExcalidrawElement[],
+      appState: api.getAppState(),
+      files: api.getFiles(),
+    }
+  }
+
+  function handleExportPage() {
+    if (!notebook || !activePage || exporting) return
+    const scene = liveScene()
+    if (!scene) {
+      setExportError('La pizarra aún está cargando. Espera un momento e inténtalo de nuevo.')
+      return
+    }
+    setExportError(null)
+    setExporting('page')
+    void import('@/lib/exportPdf')
+      .then((module) => module.exportPageToPdf(notebook.title, clampedIndex, scene))
+      .catch((error: unknown) => {
+        console.error('[exportPdf]', error)
+        setExportError(error instanceof Error ? error.message : 'No se pudo generar el PDF.')
+      })
+      .finally(() => setExporting(null))
+  }
+
+  function handleExportNotebook() {
+    if (!notebook || pages.length === 0 || exporting) return
+    const scene = liveScene()
+    if (!scene) {
+      setExportError('La pizarra aún está cargando. Espera un momento e inténtalo de nuevo.')
+      return
+    }
+    setExportError(null)
+    setExporting('notebook')
+    void import('@/lib/exportPdf')
+      .then((module) =>
+        module.exportNotebookToPdf(
+          notebook.title,
+          // Orden del cuaderno; la hoja activa aporta su escena viva.
+          pages.map((page) =>
+            page.id === activePage?.id
+              ? scene
+              : { elements: page.elements, appState: scene.appState, files: {} },
+          ),
+        ),
+      )
+      .catch((error: unknown) => {
+        console.error('[exportPdf]', error)
+        setExportError(error instanceof Error ? error.message : 'No se pudo generar el PDF.')
+      })
+      .finally(() => setExporting(null))
+  }
+
+  function handleExportSelect(id: string) {
+    if (id === 'page') {
+      handleExportPage()
+    } else if (id === 'notebook') {
+      handleExportNotebook()
+    }
   }
 
   return (
@@ -121,7 +191,22 @@ export default function NotebookDetail() {
             Eliminar
           </button>
         ) : null}
+        <CardMenu
+          label="Opciones de exportación"
+          triggerLabel={exporting ? 'Generando…' : 'Exportar ▾'}
+          triggerDisabled={exporting !== null}
+          items={[
+            { id: 'page', label: 'Exportar página', disabled: !activePage },
+            { id: 'notebook', label: 'Exportar cuaderno', disabled: pages.length === 0 },
+          ]}
+          onSelect={handleExportSelect}
+        />
       </header>
+      {exportError ? (
+        <p className={styles.exportError} role="alert">
+          {exportError}
+        </p>
+      ) : null}
 
       {pages.length === 0 || !activePage ? (
         <div className={styles.empty}>
@@ -140,6 +225,9 @@ export default function NotebookDetail() {
               key={activePage.id}
               elements={activePage.elements}
               onSceneChange={(elements) => handleSceneChange(activePage.id, elements)}
+              onApi={(api) => {
+                apiRef.current = api
+              }}
             />
           </div>
         </div>

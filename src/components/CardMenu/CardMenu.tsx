@@ -12,9 +12,11 @@ interface CardMenuProps {
   label: string
   items: CardMenuItem[]
   onSelect: (id: string) => void
+  triggerLabel?: string
+  triggerDisabled?: boolean
 }
 
-export default function CardMenu({ label, items, onSelect }: CardMenuProps) {
+export default function CardMenu({ label, items, onSelect, triggerLabel, triggerDisabled = false }: CardMenuProps) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -50,14 +52,15 @@ export default function CardMenu({ label, items, onSelect }: CardMenuProps) {
       <button
         ref={triggerRef}
         type="button"
-        className={styles.trigger}
+        className={triggerLabel ? styles.triggerText : styles.trigger}
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
         title={label}
+        disabled={triggerDisabled}
       >
-        ⋯
+        {triggerLabel ?? '⋯'}
       </button>
       {open ? (
         <div className={styles.menu} role="menu" aria-label={label}>
