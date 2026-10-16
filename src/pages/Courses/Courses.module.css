@@ -148,6 +148,17 @@
   background: var(--color-accent-subtle);
 }
 
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.pager .clearButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 @media (min-width: 48rem) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

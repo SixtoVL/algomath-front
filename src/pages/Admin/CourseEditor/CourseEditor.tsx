@@ -3,33 +3,50 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import Button from '@/components/Button/Button'
+import CardMenu from '@/components/CardMenu/CardMenu'
+import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import { ApiError } from '@/lib/api'
+import { toYouTubeEmbed } from '@/lib/video'
 import {
+  addGrant,
   archiveCourse,
   createCourse,
+  createSection,
   createTopic,
   deleteCourse,
+  deleteSection,
   deleteTopic,
   getAdminCourse,
   getAdminTags,
+  getAdminUsers,
   publishCourse,
+  removeGrant,
+  reorderSections,
   restoreCourse,
+  unpublishCourse,
   updateCourse,
+  updateSection as updateSectionApi,
   updateTopic as updateTopicApi,
   uploadImageFile,
+  uploadPdfFile,
   type AdminCourseStatus,
+  type AdminGrant,
+  type CourseVisibility,
+  type QuizQuestion,
+  type SectionInput,
+  type SectionKind,
+  type TopicSection,
 } from '@/lib/adminApi'
-import TopicPdf from './components/TopicPdf/TopicPdf'
 import styles from './CourseEditor.module.css'
 
 const MarkdownPreview = lazy(
   () => import('@/components/MarkdownPreview/MarkdownPreview'),
 )
 
-const VISIBILITY_OPTIONS = [
-  { value: 'PRIVATE', label: 'Privado' },
+const VISIBILITY_OPTIONS: { value: CourseVisibility; label: string }[] = [
   { value: 'PUBLIC', label: 'Público' },
-  { value: 'PROTECTED', label: 'Protegido' },
+  { value: 'PRIVATE', label: 'Solo admin' },
+  { value: 'CUSTOM', label: 'Personalizado' },
 ]
 
 const LEVEL_OPTIONS = [
@@ -39,6 +56,42 @@ const LEVEL_OPTIONS = [
   { value: 'Avanzado', label: 'Avanzado' },
 ]
 
+// Etiquetas del admin: Borrador=DRAFT, Activo=PUBLISHED, Inactivo=ARCHIVED.
+// El back solo conoce los valores en inglés; el mapeo vive aquí.
+const STATUS_LABELS: Record<AdminCourseStatus, string> = {
+  DRAFT: 'Borrador',
+  PUBLISHED: 'Activo',
+  ARCHIVED: 'Inactivo',
+}
+
+const STATUS_TONES = {
+  DRAFT: 'warning',
+  PUBLISHED: 'success',
+  ARCHIVED: 'neutral',
+} as const
+
+// Todas las transiciones son directas en un solo Guardar (2.13):
+// publicar, inactivar, despublicar (nuevo) y restaurar existen en el back.
+const ALL_STATUSES: AdminCourseStatus[] = ['DRAFT', 'PUBLISHED', 'ARCHIVED']
+
+function allowedStatuses(): AdminCourseStatus[] {
+  return ALL_STATUSES
+}
+
+// Qué verá el lector con la combinación Estado + Visibilidad elegida.
+// Son ejes independientes (§7.1): el estado es el ciclo editorial,
+// la visibilidad es quién puede leerlo.
+function effectiveResult(statusValue: AdminCourseStatus, visibilityValue: string): string {
+  if (statusValue === 'DRAFT') return 'Con Borrador nadie lo ve, ni en /cursos.'
+  if (statusValue === 'ARCHIVED')
+    return 'Con Inactivo el curso sale de /cursos pero sigue editable aquí.'
+  if (visibilityValue === 'PUBLIC')
+    return 'Con Activo + Público el curso es visible en /cursos.'
+  if (visibilityValue === 'CUSTOM')
+    return 'Con Activo + Personalizado la página es pública pero los temas piden pase.'
+  return 'Con Activo + Solo admin solo tú lo ves (no sale en /cursos).'
+}
+
 interface DraftTopic {
   key: string
   id?: number
@@ -46,11 +99,118 @@ interface DraftTopic {
   slug: string
   excerpt: string
   content: string
-  pdfUrl: string | null
-  pdfSource: 'auto' | 'manual'
+  sections: DraftSection[]
+  removedSections: number[]
+}
+
+interface DraftQuestion {
+  key: string
+  q: string
+  options: string[]
+  answer: number
+  explanation: string
+}
+
+interface DraftSection {
+  key: string
+  id?: number
+  kind: SectionKind
+  markdown: string
+  url: string
+  caption: string
+  title: string
+  questions: DraftQuestion[]
+}
+
+const SECTION_LABELS: Record<SectionKind, string> = {
+  TEXT: 'Texto',
+  IMAGE: 'Imagen',
+  VIDEO: 'Video',
+  PDF: 'PDF',
+  QUIZ: 'Quiz',
 }
 
 const INTRO_KEY = '__intro__'
+
+function GrantsField({
+  grants,
+  pick,
+  onPick,
+  onAdd,
+  onRemove,
+}: {
+  grants: AdminGrant[]
+  pick: string
+  onPick: (value: string) => void
+  onAdd: (grant: AdminGrant) => void
+  onRemove: (userId: number) => void
+}) {
+  const usersQuery = useQuery({
+    queryKey: ['admin-users-list'],
+    queryFn: getAdminUsers,
+  })
+  const available = (usersQuery.data ?? []).filter(
+    (user) => user.status === 'ACTIVE' && !grants.some((grant) => grant.user_id === user.id),
+  )
+
+  return (
+    <fieldset className={styles.fieldset}>
+      <legend className={styles.label}>Pases (Personalizado)</legend>
+      {grants.length === 0 ? (
+        <p className={styles.status}>Sin pases: además de ti, nadie lo verá.</p>
+      ) : (
+        <ul className={styles.topicList}>
+          {grants.map((grant) => (
+            <li key={grant.user_id} className={styles.topicRow}>
+              <span className={styles.topicTitle}>
+                {grant.name} · {grant.email}
+              </span>
+              <div className={styles.topicActions}>
+                <button
+                  type="button"
+                  className={styles.miniDanger}
+                  onClick={() => onRemove(grant.user_id)}
+                  title="Quitar pase"
+                >
+                  ✕
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={styles.topicAdd}>
+        <select
+          className={styles.input}
+          value={pick}
+          onChange={(event) => onPick(event.target.value)}
+          aria-label="Usuario para el pase"
+        >
+          <option value="">Elegir usuario…</option>
+          {available.map((user) => (
+            <option key={user.id} value={user.id}>
+              {user.name} · {user.email}
+            </option>
+          ))}
+        </select>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!pick}
+          onClick={() => {
+            const user = available.find((item) => String(item.id) === pick)
+            if (user) {
+              onAdd({ user_id: user.id, email: user.email, name: user.name })
+            }
+          }}
+        >
+          Agregar pase
+        </Button>
+      </div>
+      {usersQuery.isPending ? <p className={styles.status}>Cargando usuarios…</p> : null}
+    </fieldset>
+  )
+}
 
 function slugify(value: string): string {
   return value
@@ -67,6 +227,85 @@ function nextTopicKey(): string {
   return `topic-${Date.now()}-${topicCounter}`
 }
 
+let sectionCounter = 0
+function nextSectionKey(): string {
+  sectionCounter += 1
+  return `section-${Date.now()}-${sectionCounter}`
+}
+
+function toDraftSection(section: TopicSection): DraftSection {
+  const payload = section.payload as {
+    markdown?: unknown
+    html?: unknown
+    url?: unknown
+    caption?: unknown
+    title?: unknown
+    questions?: unknown
+  }
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+  const rawQuestions = Array.isArray(payload.questions)
+    ? (payload.questions as QuizQuestion[])
+    : []
+  return {
+    key: `dbsec-${section.id}`,
+    id: section.id,
+    kind: section.kind,
+    markdown: text(payload.markdown ?? payload.html ?? ''),
+    url: text(payload.url),
+    caption: text(payload.caption),
+    title: text(payload.title),
+    questions: rawQuestions.map((question) => ({
+      key: nextSectionKey(),
+      q: text(question.q),
+      options:
+        Array.isArray(question.options) && question.options.length > 0
+          ? question.options.map((option) => String(option))
+          : ['', ''],
+      answer: typeof question.answer === 'number' ? question.answer : 0,
+      explanation: text(question.explanation),
+    })),
+  }
+}
+
+function blankSection(kind: SectionKind): DraftSection {
+  return {
+    key: nextSectionKey(),
+    kind,
+    markdown: '',
+    url: '',
+    caption: '',
+    title: '',
+    questions:
+      kind === 'QUIZ'
+        ? [{ key: nextSectionKey(), q: '', options: ['', ''], answer: 0, explanation: '' }]
+        : [],
+  }
+}
+
+// Payload para crear/actualizar: el kind viaja aparte en el update.
+function sectionPayload(section: DraftSection): SectionInput {
+  switch (section.kind) {
+    case 'TEXT':
+      return { kind: 'TEXT', markdown: section.markdown }
+    case 'IMAGE':
+      return { kind: 'IMAGE', url: section.url, caption: section.caption || undefined }
+    case 'VIDEO':
+      return { kind: 'VIDEO', url: section.url }
+    case 'PDF':
+      return { kind: 'PDF', url: section.url, title: section.title || undefined }
+    case 'QUIZ':
+      return {
+        kind: 'QUIZ',
+        questions: section.questions.map((question) => ({
+          q: question.q,
+          options: question.options,
+          answer: question.answer,
+          explanation: question.explanation || undefined,
+        })),
+      }
+  }
+}
+
 export default function CourseEditor() {
   const { slug } = useParams()
   const navigate = useNavigate()
@@ -76,22 +315,27 @@ export default function CourseEditor() {
   const hydratedSlug = useRef<string | null>(null)
 
   const [title, setTitle] = useState('')
-  const [slugValue, setSlugValue] = useState('')
   const [excerpt, setExcerpt] = useState('')
   const [level, setLevel] = useState('')
   const [duration, setDuration] = useState('')
   const [coverImage, setCoverImage] = useState('')
-  const [visibility, setVisibility] = useState('PRIVATE')
+  const [visibility, setVisibility] = useState<CourseVisibility>('PRIVATE')
   const [status, setStatus] = useState<AdminCourseStatus>('DRAFT')
+  const [statusField, setStatusField] = useState<AdminCourseStatus>('DRAFT')
   const [tags, setTags] = useState<string[]>([])
+  const [grants, setGrants] = useState<AdminGrant[]>([])
+  const [grantPick, setGrantPick] = useState('')
   const [introContent, setIntroContent] = useState('')
   const [topics, setTopics] = useState<DraftTopic[]>([])
   const [removedSlugs, setRemovedSlugs] = useState<string[]>([])
   const [activeDoc, setActiveDoc] = useState<string>(INTRO_KEY)
   const [newTopicTitle, setNewTopicTitle] = useState('')
+  const [newTag, setNewTag] = useState('')
+  const [tagError, setTagError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [formOk, setFormOk] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null)
 
   const courseQuery = useQuery({
     queryKey: ['admin-course', slug],
@@ -105,14 +349,16 @@ export default function CourseEditor() {
     hydratedSlug.current = slug ?? null
     const course = courseQuery.data.course
     setTitle(course.title)
-    setSlugValue(course.slug)
     setExcerpt(course.excerpt ?? '')
     setLevel(course.level ?? '')
     setDuration(course.duration ?? '')
     setCoverImage(course.cover_image ?? '')
     setVisibility(course.visibility)
     setStatus(course.status)
+    setStatusField(course.status)
     setTags(course.tags)
+    setGrants(course.grants ?? [])
+    setGrantPick('')
     setIntroContent(course.content_md)
     setTopics(
       course.topics.map((topic) => ({
@@ -122,8 +368,8 @@ export default function CourseEditor() {
         slug: topic.slug,
         excerpt: topic.excerpt ?? '',
         content: topic.content_md,
-        pdfUrl: topic.pdf_url,
-        pdfSource: topic.pdf_source,
+        sections: topic.sections.map(toDraftSection),
+        removedSections: [],
       })),
     )
     setRemovedSlugs([])
@@ -137,6 +383,12 @@ export default function CourseEditor() {
 
   const activeTopic = topics.find((topic) => topic.key === activeDoc) ?? null
   const content = activeTopic ? activeTopic.content : introContent
+
+  // Unión del vocabulario del servidor + los recién escritos (aún no existen
+  // en el back hasta Guardar; syncTags los crea entonces).
+  const serverTags = tagsQuery.data ?? []
+  const extraTags = tags.filter((tag) => !serverTags.includes(tag))
+  const allTags = [...serverTags, ...extraTags]
 
   function setContent(value: string) {
     if (activeTopic) {
@@ -181,6 +433,22 @@ export default function CourseEditor() {
     )
   }
 
+  function addTag() {
+    const name = newTag.trim().replace(/\s+/g, ' ')
+    if (!name) return
+    if (name.length > 80) {
+      setTagError('El tag admite máximo 80 caracteres.')
+      return
+    }
+    if (tags.some((item) => item.toLowerCase() === name.toLowerCase())) {
+      setTagError('Ese tag ya está en la lista.')
+      return
+    }
+    setTagError(null)
+    setTags((current) => [...current, name])
+    setNewTag('')
+  }
+
   function addTopic() {
     const topicTitle = newTopicTitle.trim()
     if (!topicTitle) return
@@ -201,8 +469,8 @@ export default function CourseEditor() {
         slug: candidate,
         excerpt: '',
         content: '',
-        pdfUrl: null,
-        pdfSource: 'auto' as const,
+        sections: [],
+        removedSections: [],
       },
     ])
     setNewTopicTitle('')
@@ -246,55 +514,496 @@ export default function CourseEditor() {
     )
   }
 
+  function patchSection(topicKey: string, sectionKey: string, patch: Partial<DraftSection>) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey ? { ...section, ...patch } : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function addSection(topicKey: string, kind: SectionKind) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? { ...topic, sections: [...topic.sections, blankSection(kind)] }
+          : topic,
+      ),
+    )
+  }
+
+  function removeSection(topicKey: string, sectionKey: string) {
+    setTopics((current) =>
+      current.map((topic) => {
+        if (topic.key !== topicKey) return topic
+        const target = topic.sections.find((section) => section.key === sectionKey)
+        return {
+          ...topic,
+          sections: topic.sections.filter((section) => section.key !== sectionKey),
+          removedSections:
+            target?.id === undefined
+              ? topic.removedSections
+              : [...topic.removedSections, target.id],
+        }
+      }),
+    )
+  }
+
+  function moveSection(topicKey: string, sectionKey: string, direction: -1 | 1) {
+    setTopics((current) =>
+      current.map((topic) => {
+        if (topic.key !== topicKey) return topic
+        const position = topic.sections.findIndex((section) => section.key === sectionKey)
+        const target = position + direction
+        if (position < 0 || target < 0 || target >= topic.sections.length) return topic
+        const next = [...topic.sections]
+        const [moved] = next.splice(position, 1)
+        next.splice(target, 0, moved)
+        return { ...topic, sections: next }
+      }),
+    )
+  }
+
+  function patchQuestion(
+    topicKey: string,
+    sectionKey: string,
+    questionKey: string,
+    patch: Partial<DraftQuestion>,
+  ) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey
+                  ? {
+                      ...section,
+                      questions: section.questions.map((question) =>
+                        question.key === questionKey ? { ...question, ...patch } : question,
+                      ),
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function addQuestion(topicKey: string, sectionKey: string) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey && section.questions.length < 10
+                  ? {
+                      ...section,
+                      questions: [
+                        ...section.questions,
+                        { key: nextSectionKey(), q: '', options: ['', ''], answer: 0, explanation: '' },
+                      ],
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function removeQuestion(topicKey: string, sectionKey: string, questionKey: string) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey && section.questions.length > 1
+                  ? {
+                      ...section,
+                      questions: section.questions
+                        .filter((question) => question.key !== questionKey)
+                        .map((question, index) => ({
+                          ...question,
+                          answer: Math.min(question.answer, Math.max(0, index)),
+                        })),
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function patchOption(
+    topicKey: string,
+    sectionKey: string,
+    questionKey: string,
+    index: number,
+    value: string,
+  ) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey
+                  ? {
+                      ...section,
+                      questions: section.questions.map((question) =>
+                        question.key === questionKey
+                          ? {
+                              ...question,
+                              options: question.options.map((option, i) =>
+                                i === index ? value : option,
+                              ),
+                            }
+                          : question,
+                      ),
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function addOption(topicKey: string, sectionKey: string, questionKey: string) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey
+                  ? {
+                      ...section,
+                      questions: section.questions.map((question) =>
+                        question.key === questionKey && question.options.length < 5
+                          ? { ...question, options: [...question.options, ''] }
+                          : question,
+                      ),
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function removeOption(topicKey: string, sectionKey: string, questionKey: string, index: number) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey
+                  ? {
+                      ...section,
+                      questions: section.questions.map((question) =>
+                        question.key === questionKey && question.options.length > 2
+                          ? {
+                              ...question,
+                              options: question.options.filter((_, i) => i !== index),
+                              answer: Math.min(
+                                question.answer,
+                                question.options.length - 2,
+                              ),
+                            }
+                          : question,
+                      ),
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  // Contenido legacy (anterior a secciones): texto con algo más que el
+  // placeholder. Si el tema ya tiene secciones, el legacy queda inerte.
+  function hasLegacyContent(topic: DraftTopic): boolean {
+    const text = topic.content.trim()
+    return text !== '' && text !== '#'
+  }
+
+  // Valida todas las secciones ANTES de cualquier request: si algo falta,
+  // se aborta sin escribir nada (adiós guardados parciales) y el mensaje
+  // nombra número de sección, tipo y campo.
+  function validateSections(current: DraftTopic[]): string | null {
+    for (const topic of current) {
+      for (const [index, section] of topic.sections.entries()) {
+        const label = `Sección ${index + 1} (${SECTION_LABELS[section.kind]}) del tema "${topic.title || topic.slug}"`
+        switch (section.kind) {
+          case 'TEXT':
+            if (!section.markdown.trim()) return `${label}: escribe algo o quítala.`
+            break
+          case 'IMAGE':
+            if (!section.url.trim()) return `${label}: sube una imagen o quítala.`
+            break
+          case 'VIDEO':
+            if (!section.url.trim()) return `${label}: pega la URL o quítala.`
+            if (!toYouTubeEmbed(section.url)) return `${label}: solo URLs de YouTube.`
+            break
+          case 'PDF':
+            if (!section.url.trim()) return `${label}: sube un PDF o quítala.`
+            break
+          case 'QUIZ': {
+            if (section.questions.length === 0) return `${label}: agrega al menos una pregunta.`
+            for (const [qIndex, question] of section.questions.entries()) {
+              if (!question.q.trim()) {
+                return `${label}, pregunta ${qIndex + 1}: escribe el enunciado.`
+              }
+              if (question.options.some((option) => !option.trim())) {
+                return `${label}, pregunta ${qIndex + 1}: completa todas las opciones.`
+              }
+              if (question.answer < 0 || question.answer >= question.options.length) {
+                return `${label}, pregunta ${qIndex + 1}: marca la opción correcta.`
+              }
+            }
+            break
+          }
+        }
+      }
+    }
+    return null
+  }
+
+  function convertToSections(topicKey: string) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              content: '# ',
+              sections: [
+                ...topic.sections,
+                { ...blankSection('TEXT'), markdown: topic.content },
+              ],
+            }
+          : topic,
+      ),
+    )
+  }
+
+  async function uploadSectionFile(
+    topicKey: string,
+    sectionKey: string,
+    file: File | undefined,
+    kind: 'image' | 'pdf',
+  ) {
+    if (!file) return
+    const uploadKey = `${topicKey}:${sectionKey}`
+    setUploadingKey(uploadKey)
+    setFormError(null)
+    try {
+      const uploaded = kind === 'image' ? await uploadImageFile(file) : await uploadPdfFile(file)
+      patchSection(topicKey, sectionKey, { url: uploaded.url })
+    } catch {
+      setFormError(kind === 'image' ? 'No se pudo subir la imagen.' : 'No se pudo subir el PDF.')
+    } finally {
+      setUploadingKey((current) => (current === uploadKey ? null : current))
+    }
+  }
+
   function fail(error: unknown) {
     setFormError(
       error instanceof ApiError ? error.message : 'No se pudo guardar. Inténtalo de nuevo.',
     )
   }
 
+  // Contexto de entidad para errores del back: el mensaje 409 del curso y el
+  // de un tema son idénticos en forma, así se sabe quién falló sin adivinar.
+  function annotate(error: unknown, context: string): unknown {
+    if (error instanceof ApiError) {
+      return new ApiError(error.status, error.code, `${context}: ${error.message}`)
+    }
+    return error
+  }
+
+  async function persistGrants(courseSlug: string, baseline: AdminGrant[]) {
+    const baselineIds = new Set(baseline.map((grant) => grant.user_id))
+    const currentIds = new Set(grants.map((grant) => grant.user_id))
+    for (const grant of grants) {
+      if (!baselineIds.has(grant.user_id)) {
+        await addGrant(courseSlug, grant.user_id)
+      }
+    }
+    for (const userId of baselineIds) {
+      if (!currentIds.has(userId)) {
+        await removeGrant(courseSlug, userId).catch(() => undefined)
+      }
+    }
+  }
+
   function courseInput() {
     return {
       title: title.trim(),
-      slug: slugValue.trim() || slugify(title),
       excerpt: excerpt.trim() || undefined,
       level: level || undefined,
       duration: duration.trim() || undefined,
       cover_image: coverImage.trim() || undefined,
-      visibility: visibility as 'PUBLIC' | 'PRIVATE' | 'PROTECTED',
+      visibility,
       content_md: introContent.trim() === '' ? '# ' : introContent,
       tags,
     }
   }
 
-  async function persistTopics(courseSlug: string, current: DraftTopic[]) {
-    for (const topic of current) {
-      if (topic.id === undefined) {
-        await createTopic(courseSlug, {
-          title: topic.title || '(sin título)',
-          slug: topic.slug,
-          excerpt: topic.excerpt || undefined,
-          content_md: topic.content.trim() === '' ? '# ' : topic.content,
-        })
-      } else {
-        await updateTopicApi(courseSlug, topic.slug, {
-          title: topic.title || '(sin título)',
-          excerpt: topic.excerpt || undefined,
-          content_md: topic.content,
-        })
+  async function persistSections(
+    courseSlug: string,
+    topicSlug: string,
+    topic: DraftTopic,
+  ): Promise<{ sectionKey: string; id: number }[]> {
+    const assigned: { sectionKey: string; id: number }[] = []
+    const order: number[] = []
+    for (const [index, section] of topic.sections.entries()) {
+      const context = `Sección ${index + 1} (${SECTION_LABELS[section.kind]})`
+      try {
+        if (section.id === undefined) {
+          const created = await createSection(courseSlug, topicSlug, sectionPayload(section))
+          assigned.push({ sectionKey: section.key, id: created.section.id })
+          order.push(created.section.id)
+        } else {
+          const { kind: _kind, ...patch } = sectionPayload(section)
+          void _kind
+          await updateSectionApi(courseSlug, topicSlug, section.id, patch)
+          order.push(section.id)
+        }
+      } catch (error) {
+        throw annotate(error, context)
       }
     }
+    for (const removedId of topic.removedSections) {
+      await deleteSection(courseSlug, topicSlug, removedId).catch(() => undefined)
+    }
+    if (order.length > 0) {
+      await reorderSections(courseSlug, topicSlug, order)
+    }
+    return assigned
+  }
+
+  async function persistTopics(courseSlug: string, current: DraftTopic[]) {
+    const idBySlug = new Map<string, number>()
+    const assignedTopics: { topicKey: string; id: number }[] = []
+    for (const topic of current) {
+      const context = `Tema "${topic.title || topic.slug}"`
+      const fields = {
+        title: topic.title || '(sin título)',
+        excerpt: topic.excerpt || undefined,
+        content_md: topic.content.trim() === '' ? '# ' : topic.content,
+      }
+      try {
+        if (topic.id === undefined) {
+          try {
+            const created = await createTopic(courseSlug, {
+              ...fields,
+              slug: topic.slug,
+            })
+            idBySlug.set(topic.slug, created.topic.id)
+            assignedTopics.push({ topicKey: topic.key, id: created.topic.id })
+          } catch (error) {
+            if (!(error instanceof ApiError && error.status === 409)) throw error
+            // Auto-reparación: el tema ya existe en el servidor (guardado
+            // parcial anterior sin id local). Se adopta su id y se actualiza.
+            const fresh = await getAdminCourse(courseSlug)
+            const match = fresh.course.topics.find((row) => row.slug === topic.slug)
+            if (!match) throw error
+            idBySlug.set(topic.slug, match.id)
+            assignedTopics.push({ topicKey: topic.key, id: match.id })
+            await updateTopicApi(courseSlug, topic.slug, fields)
+          }
+        } else {
+          await updateTopicApi(courseSlug, topic.slug, fields)
+          idBySlug.set(topic.slug, topic.id)
+        }
+      } catch (error) {
+        throw annotate(error, context)
+      }
+    }
+    const assigned: { topicKey: string; sectionKey: string; id: number }[] = []
+    for (const topic of current) {
+      if (idBySlug.get(topic.slug) === undefined) continue
+      const result = await persistSections(courseSlug, topic.slug, topic)
+      for (const item of result) {
+        assigned.push({ topicKey: topic.key, ...item })
+      }
+    }
+    if (
+      assigned.length > 0 ||
+      assignedTopics.length > 0 ||
+      current.some((topic) => topic.removedSections.length > 0)
+    ) {
+      const byTopic = new Map<string, Map<string, number>>()
+      for (const item of assigned) {
+        if (!byTopic.has(item.topicKey)) byTopic.set(item.topicKey, new Map())
+        byTopic.get(item.topicKey)?.set(item.sectionKey, item.id)
+      }
+      const topicIds = new Map(assignedTopics.map((item) => [item.topicKey, item.id]))
+      setTopics((prev) =>
+        prev.map((topic) => {
+          const ids = byTopic.get(topic.key)
+          const topicId = topicIds.get(topic.key)
+          if (!ids && topicId === undefined && topic.removedSections.length === 0) return topic
+          const sections = topic.sections.map((section) => {
+            if (!ids) return section
+            const id = ids.get(section.key)
+            return id === undefined ? section : { ...section, id }
+          })
+          return {
+            ...topic,
+            ...(topicId === undefined ? {} : { id: topicId }),
+            sections,
+            removedSections: [],
+          }
+        }),
+      )
+    }
     const fresh = await getAdminCourse(courseSlug)
-    const ids = fresh.course.topics.map((row) => row.id)
-    if (ids.length > 0) {
+    const freshBySlug = new Map(fresh.course.topics.map((row) => [row.slug, row.id]))
+    // El orden que manda es el de la UI (array local), no el de la DB.
+    const orderedIds = current
+      .map((topic) => freshBySlug.get(topic.slug))
+      .filter((id): id is number => typeof id === 'number')
+    if (orderedIds.length > 0 && orderedIds.length === fresh.course.topics.length) {
       const { reorderTopics } = await import('@/lib/adminApi')
-      await reorderTopics(courseSlug, ids)
+      await reorderTopics(courseSlug, orderedIds)
     }
   }
 
+  // Guardar unificado: persiste todos los campos y después aplica el estado
+  // del picklist con una sola transición directa (2.13: publicar, inactivar,
+  // despublicar o restaurar). El slug lo genera el back y es inmutable.
   async function handleSave() {
     const input = courseInput()
-    if (!input.title || !input.slug) {
-      setFormError('El curso necesita título y slug.')
+    if (!input.title) {
+      setFormError('El curso necesita título.')
+      return
+    }
+    const sectionsError = validateSections(topics)
+    if (sectionsError) {
+      setFormError(sectionsError)
+      setFormOk(null)
+      return
+    }
+    if (uploadingKey !== null) {
+      setFormError('Espera a que termine la subida del archivo…')
+      setFormOk(null)
       return
     }
     setFormError(null)
@@ -303,9 +1012,21 @@ export default function CourseEditor() {
     try {
       if (isNew) {
         const created = await createCourse(input)
-        await persistTopics(created.course.slug, topics)
+        const createdSlug = created.course.slug
+        await persistTopics(createdSlug, topics)
+        await persistGrants(createdSlug, [])
+        let createdMsg = 'Curso creado como borrador.'
+        if (statusField === 'PUBLISHED') {
+          const result = await publishCourse(createdSlug)
+          setStatus('PUBLISHED')
+          createdMsg =
+            result.pdfRegenerated > 0
+              ? `Curso creado y activado. PDFs regenerados: ${result.pdfRegenerated}.`
+              : 'Curso creado y activado.'
+        }
+        setFormOk(createdMsg)
         await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
-        navigate(`/admin/cursos/${created.course.slug}`, { replace: true })
+        navigate(`/admin/cursos/${createdSlug}`, { replace: true })
         return
       }
       const targetSlug = slug as string
@@ -313,67 +1034,32 @@ export default function CourseEditor() {
         await deleteTopic(targetSlug, removed).catch(() => undefined)
       }
       await updateCourse(targetSlug, input)
-      await persistTopics(input.slug, topics)
-      const finalSlug = input.slug
+      await persistTopics(targetSlug, topics)
+      await persistGrants(targetSlug, courseQuery.data?.course.grants ?? [])
+      let transitionMsg = ''
+      if (statusField !== status) {
+        if (statusField === 'PUBLISHED') {
+          const result = await publishCourse(targetSlug)
+          transitionMsg =
+            result.pdfRegenerated > 0
+              ? ` Estado: Activo. PDFs regenerados: ${result.pdfRegenerated}.`
+              : ' Estado: Activo.'
+        } else if (statusField === 'ARCHIVED') {
+          await archiveCourse(targetSlug)
+          transitionMsg = ' Estado: Inactivo.'
+        } else if (status === 'PUBLISHED') {
+          await unpublishCourse(targetSlug)
+          transitionMsg = ' Estado: Borrador.'
+        } else {
+          await restoreCourse(targetSlug)
+          transitionMsg = ' Estado: Borrador.'
+        }
+        setStatus(statusField)
+      }
       await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-course', targetSlug] })
       setRemovedSlugs([])
-      setFormOk('Guardado.')
-      if (finalSlug !== targetSlug) {
-        navigate(`/admin/cursos/${finalSlug}`, { replace: true })
-      }
-    } catch (error) {
-      fail(error)
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function handlePublish() {
-    if (isNew || !slug) return
-    setFormError(null)
-    setPending(true)
-    try {
-      const result = await publishCourse(slug)
-      setStatus('PUBLISHED')
-      setFormOk(
-        result.pdfRegenerated > 0
-          ? `Publicado. PDFs regenerados: ${result.pdfRegenerated}.`
-          : 'Publicado.',
-      )
-      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
-    } catch (error) {
-      fail(error)
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function handleArchive() {
-    if (isNew || !slug) return
-    setFormError(null)
-    setPending(true)
-    try {
-      await archiveCourse(slug)
-      setStatus('ARCHIVED')
-      setFormOk('Archivado.')
-      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
-    } catch (error) {
-      fail(error)
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function handleRestore() {
-    if (isNew || !slug) return
-    setFormError(null)
-    setPending(true)
-    try {
-      await restoreCourse(slug)
-      setStatus('DRAFT')
-      setFormOk('Restaurado como borrador.')
-      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+      setFormOk(`Guardado.${transitionMsg}`)
     } catch (error) {
       fail(error)
     } finally {
@@ -383,7 +1069,7 @@ export default function CourseEditor() {
 
   async function handleDelete() {
     if (isNew || !slug) return
-    if (!window.confirm(`¿Borrar "${title || slug}"? Se puede recuperar restaurando.`)) return
+    if (!window.confirm(`¿Eliminar "${title || slug}"? Dejará de aparecer en el admin.`)) return
     setFormError(null)
     setPending(true)
     try {
@@ -414,6 +1100,12 @@ export default function CourseEditor() {
   return (
     <div>
       <AdminPageHeader title={isNew ? 'Nuevo curso' : 'Editar curso'} />
+      <p className={styles.status} role="status">
+        Estado actual:{' '}
+        <StatusBadge tone={STATUS_TONES[isNew ? 'DRAFT' : status]}>
+          {isNew ? 'Borrador' : STATUS_LABELS[status]}
+        </StatusBadge>
+      </p>
       {formError ? (
         <p className={styles.formError} role="alert">
           {formError}
@@ -441,13 +1133,20 @@ export default function CourseEditor() {
 
         <div className={styles.field}>
           <label className={styles.label} htmlFor="editor-slug">
-            Slug
+            Slug (automático, no editable)
           </label>
           <input
             id="editor-slug"
             className={styles.input}
-            value={slugValue}
-            onChange={(event) => setSlugValue(event.target.value)}
+            value={isNew ? slugify(title) || '…' : (slug ?? '')}
+            readOnly
+            aria-readonly="true"
+            placeholder="Se genera al guardar desde el título"
+            title={
+              isNew
+                ? 'Vista previa: el sufijo único se añade al guardar'
+                : 'Identifica la URL para siempre'
+            }
           />
         </div>
       </div>
@@ -540,7 +1239,7 @@ export default function CourseEditor() {
             id="editor-visibility"
             className={styles.input}
             value={visibility}
-            onChange={(event) => setVisibility(event.target.value)}
+            onChange={(event) => setVisibility(event.target.value as CourseVisibility)}
           >
             {VISIBILITY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -549,7 +1248,46 @@ export default function CourseEditor() {
             ))}
           </select>
         </div>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="editor-status">
+            Estado
+          </label>
+          <select
+            id="editor-status"
+            className={styles.input}
+            value={statusField}
+            onChange={(event) =>
+              setStatusField(event.target.value as AdminCourseStatus)
+            }
+          >
+            {allowedStatuses().map((value) => (
+              <option key={value} value={value}>
+                {STATUS_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
+      <p className={styles.status} role="status">
+        {effectiveResult(statusField, visibility)}
+      </p>
+
+      {visibility === 'CUSTOM' ? (
+        <GrantsField
+          grants={grants}
+          pick={grantPick}
+          onPick={setGrantPick}
+          onAdd={(grant) => {
+            setGrants((current) =>
+              current.some((item) => item.user_id === grant.user_id) ? current : [...current, grant],
+            )
+            setGrantPick('')
+          }}
+          onRemove={(userId) =>
+            setGrants((current) => current.filter((item) => item.user_id !== userId))
+          }
+        />
+      ) : null}
 
       <fieldset className={styles.fieldset}>
         <legend className={styles.label}>Tags</legend>
@@ -557,7 +1295,7 @@ export default function CourseEditor() {
           <p className={styles.status}>Cargando tags…</p>
         ) : (
           <div className={styles.tags}>
-            {tagsQuery.data?.map((tag) => (
+            {allTags.map((tag) => (
               <label
                 key={tag}
                 className={`${styles.tag} ${tags.includes(tag) ? styles.tagOn : ''}`}
@@ -573,6 +1311,30 @@ export default function CourseEditor() {
             ))}
           </div>
         )}
+        <div className={styles.topicAdd}>
+          <input
+            className={styles.input}
+            value={newTag}
+            onChange={(event) => setNewTag(event.target.value)}
+            placeholder="Crear tag…"
+            aria-label="Crear tag nuevo"
+            maxLength={80}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                addTag()
+              }
+            }}
+          />
+          <Button variant="secondary" size="sm" onClick={addTag}>
+            Agregar tag
+          </Button>
+        </div>
+        {tagError ? (
+          <p className={styles.formError} role="alert">
+            {tagError}
+          </p>
+        ) : null}
       </fieldset>
 
       <h2 className={styles.zoneTitle}>Temario</h2>
@@ -681,81 +1443,467 @@ export default function CourseEditor() {
 
       {activeTopic ? (
         <>
-          <h2 className={styles.zoneTitle}>PDF del tema</h2>
-          <TopicPdf
-            courseSlug={slugValue || slug || 'nuevo'}
-            topicSlug={activeTopic.slug}
-            topicTitle={activeTopic.title || '(sin título)'}
-            pdfUrl={activeTopic.pdfUrl}
-            pdfSource={activeTopic.pdfSource}
-            onSourceChange={(pdfSource) => updateTopic(activeTopic.key, { pdfSource })}
-            onPdfUrl={(pdfUrl) => updateTopic(activeTopic.key, { pdfUrl })}
-          />
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="editor-topic-excerpt">
+              Extracto del tema · {activeTopic.title || '(sin título)'}
+            </label>
+            <textarea
+              id="editor-topic-excerpt"
+              className={styles.excerpt}
+              value={activeTopic.excerpt}
+              onChange={(event) => updateTopic(activeTopic.key, { excerpt: event.target.value })}
+              rows={2}
+              placeholder="Resumen corto del tema (sale en el temario)"
+            />
+          </div>
+
+          <h2 className={styles.zoneTitle}>Secciones del tema</h2>
+          {activeTopic.sections.length === 0 ? (
+            <p className={styles.status}>
+              Aún no hay secciones. Agrega la primera abajo: texto, PDF, imagen, video o quiz.
+            </p>
+          ) : null}
+          {activeTopic.sections.length > 0 ? (
+            <ul className={styles.topicList}>
+              {activeTopic.sections.map((section, sectionIndex) => (
+                <li key={section.key} className={styles.sectionCard}>
+                  <div className={styles.sectionHead}>
+                    <span className={styles.topicNumber}>
+                      {String(sectionIndex + 1).padStart(2, '0')}
+                    </span>
+                    <span className={styles.sectionTitle}>{SECTION_LABELS[section.kind]}</span>
+                    <div className={styles.topicActions}>
+                      <button
+                        type="button"
+                        className={styles.mini}
+                        onClick={() => moveSection(activeTopic.key, section.key, -1)}
+                        disabled={sectionIndex === 0}
+                        title="Subir"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.mini}
+                        onClick={() => moveSection(activeTopic.key, section.key, 1)}
+                        disabled={sectionIndex === activeTopic.sections.length - 1}
+                        title="Bajar"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.miniDanger}
+                        onClick={() => removeSection(activeTopic.key, section.key)}
+                        title="Quitar sección"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+
+                  {section.kind === 'TEXT' ? (
+                    <div className={styles.field}>
+                      <label className={styles.label} htmlFor={`sec-md-${section.key}`}>
+                        Texto en Markdown
+                      </label>
+                      <textarea
+                        id={`sec-md-${section.key}`}
+                        className={styles.textarea}
+                        value={section.markdown}
+                        onChange={(event) =>
+                          patchSection(activeTopic.key, section.key, {
+                            markdown: event.target.value,
+                          })
+                        }
+                        spellCheck={false}
+                        rows={8}
+                      />
+                      <p className={styles.label} aria-hidden="true">
+                        Vista previa
+                      </p>
+                      <div className={styles.previewBox}>
+                        <Suspense
+                          fallback={<p className={styles.status}>Cargando vista previa…</p>}
+                        >
+                          <MarkdownPreview content={section.markdown} />
+                        </Suspense>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {section.kind === 'IMAGE' ? (
+                    <>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor={`sec-url-${section.key}`}>
+                          Imagen
+                        </label>
+                        <input
+                          id={`sec-url-${section.key}`}
+                          className={styles.input}
+                          value={section.url}
+                          onChange={(event) =>
+                            patchSection(activeTopic.key, section.key, {
+                              url: event.target.value,
+                            })
+                          }
+                          placeholder="/api/files/…"
+                        />
+                        <label className={styles.uploadLabel}>
+                          o sube una imagen
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                            className={styles.uploadInput}
+                            disabled={uploadingKey === `${activeTopic.key}:${section.key}`}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              event.target.value = ''
+                              void uploadSectionFile(activeTopic.key, section.key, file, 'image')
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {section.url ? (
+                        <img
+                          className={styles.sectionImage}
+                          src={section.url}
+                          alt={section.caption || 'Imagen de la sección'}
+                        />
+                      ) : null}
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor={`sec-cap-${section.key}`}>
+                          Descripción (opcional)
+                        </label>
+                        <input
+                          id={`sec-cap-${section.key}`}
+                          className={styles.input}
+                          value={section.caption}
+                          onChange={(event) =>
+                            patchSection(activeTopic.key, section.key, {
+                              caption: event.target.value,
+                            })
+                          }
+                          placeholder="Pie de imagen"
+                        />
+                      </div>
+                    </>
+                  ) : null}
+
+                  {section.kind === 'VIDEO' ? (
+                    <div className={styles.field}>
+                      <label className={styles.label} htmlFor={`sec-video-${section.key}`}>
+                        URL del video
+                      </label>
+                      <input
+                        id={`sec-video-${section.key}`}
+                        className={styles.input}
+                        value={section.url}
+                        onChange={(event) =>
+                          patchSection(activeTopic.key, section.key, {
+                            url: event.target.value,
+                          })
+                        }
+                        placeholder="https://www.youtube.com/watch?v=…"
+                      />
+                      <p className={styles.status}>Solo YouTube por ahora.</p>
+                    </div>
+                  ) : null}
+
+                  {section.kind === 'PDF' ? (
+                    <>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor={`sec-title-${section.key}`}>
+                          Título (opcional)
+                        </label>
+                        <input
+                          id={`sec-title-${section.key}`}
+                          className={styles.input}
+                          value={section.title}
+                          onChange={(event) =>
+                            patchSection(activeTopic.key, section.key, {
+                              title: event.target.value,
+                            })
+                          }
+                          placeholder="Nombre del documento"
+                        />
+                      </div>
+                      <div className={styles.field}>
+                        <span className={styles.label}>Archivo PDF</span>
+                        {section.url ? (
+                          <p className={styles.status}>
+                            <a href={section.url} target="_blank" rel="noreferrer">
+                              Ver PDF actual
+                            </a>
+                          </p>
+                        ) : null}
+                        <label className={styles.uploadLabel}>
+                          {section.url ? 'o reemplázalo' : 'sube un PDF'}
+                          <input
+                            type="file"
+                            accept="application/pdf"
+                            className={styles.uploadInput}
+                            disabled={uploadingKey === `${activeTopic.key}:${section.key}`}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              event.target.value = ''
+                              void uploadSectionFile(activeTopic.key, section.key, file, 'pdf')
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </>
+                  ) : null}
+
+                  {section.kind === 'QUIZ' ? (
+                    <div className={styles.field}>
+                      <span className={styles.label}>Preguntas</span>
+                      {section.questions.map((question, questionIndex) => (
+                        <div key={question.key} className={styles.quizItem}>
+                          <div className={styles.editorHead}>
+                            <label
+                              className={styles.label}
+                              htmlFor={`sec-q-${question.key}`}
+                            >
+                              Pregunta {questionIndex + 1}
+                            </label>
+                            {section.questions.length > 1 ? (
+                              <button
+                                type="button"
+                                className={styles.miniDanger}
+                                onClick={() =>
+                                  removeQuestion(activeTopic.key, section.key, question.key)
+                                }
+                              >
+                                Quitar
+                              </button>
+                            ) : null}
+                          </div>
+                          <input
+                            id={`sec-q-${question.key}`}
+                            className={styles.input}
+                            value={question.q}
+                            onChange={(event) =>
+                              patchQuestion(activeTopic.key, section.key, question.key, {
+                                q: event.target.value,
+                              })
+                            }
+                            placeholder="¿…?"
+                          />
+                          {question.options.map((option, optionIndex) => (
+                            <div key={optionIndex} className={styles.optionRow}>
+                              <input
+                                type="radio"
+                                name={`answer-${question.key}`}
+                                checked={question.answer === optionIndex}
+                                onChange={() =>
+                                  patchQuestion(activeTopic.key, section.key, question.key, {
+                                    answer: optionIndex,
+                                  })
+                                }
+                                aria-label={`Opción correcta ${optionIndex + 1}`}
+                              />
+                              <input
+                                className={styles.input}
+                                value={option}
+                                onChange={(event) =>
+                                  patchOption(
+                                    activeTopic.key,
+                                    section.key,
+                                    question.key,
+                                    optionIndex,
+                                    event.target.value,
+                                  )
+                                }
+                                placeholder={`Opción ${optionIndex + 1}`}
+                                aria-label={`Opción ${optionIndex + 1}`}
+                              />
+                              {question.options.length > 2 ? (
+                                <button
+                                  type="button"
+                                  className={styles.miniDanger}
+                                  onClick={() =>
+                                    removeOption(
+                                      activeTopic.key,
+                                      section.key,
+                                      question.key,
+                                      optionIndex,
+                                    )
+                                  }
+                                  title="Quitar opción"
+                                >
+                                  ✕
+                                </button>
+                              ) : null}
+                            </div>
+                          ))}
+                          <div className={styles.topicActions}>
+                            {question.options.length < 5 ? (
+                              <button
+                                type="button"
+                                className={styles.mini}
+                                onClick={() =>
+                                  addOption(activeTopic.key, section.key, question.key)
+                                }
+                              >
+                                + Opción
+                              </button>
+                            ) : null}
+                          </div>
+                          <label
+                            className={styles.label}
+                            htmlFor={`sec-exp-${question.key}`}
+                          >
+                            Explicación (opcional)
+                          </label>
+                          <input
+                            id={`sec-exp-${question.key}`}
+                            className={styles.input}
+                            value={question.explanation}
+                            onChange={(event) =>
+                              patchQuestion(activeTopic.key, section.key, question.key, {
+                                explanation: event.target.value,
+                              })
+                            }
+                            placeholder="Por qué esta respuesta"
+                          />
+                        </div>
+                      ))}
+                      {section.questions.length < 10 ? (
+                        <div className={styles.topicActions}>
+                          <button
+                            type="button"
+                            className={styles.mini}
+                            onClick={() => addQuestion(activeTopic.key, section.key)}
+                          >
+                            + Pregunta
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className={styles.topicActions}>
+            <CardMenu
+              label="Agregar sección"
+              triggerLabel="+ Agregar sección"
+              triggerDisabled={pending}
+              items={[
+                { id: 'TEXT', label: 'Texto' },
+                { id: 'IMAGE', label: 'Imagen' },
+                { id: 'VIDEO', label: 'Video' },
+                { id: 'PDF', label: 'PDF' },
+                { id: 'QUIZ', label: 'Quiz' },
+              ]}
+              onSelect={(id) => addSection(activeTopic.key, id as SectionKind)}
+            />
+            {activeTopic.sections.length === 0 && hasLegacyContent(activeTopic) ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => convertToSections(activeTopic.key)}
+              >
+                Convertir contenido a secciones
+              </Button>
+            ) : null}
+          </div>
+
+          {activeTopic.sections.length === 0 && hasLegacyContent(activeTopic) ? (
+            <>
+              <h2 className={styles.zoneTitle}>Contenido anterior</h2>
+              <div className={styles.split}>
+                <div className={styles.field}>
+                  <div className={styles.editorHead}>
+                    <label className={styles.label} htmlFor="editor-content">
+                      Markdown · {activeTopic.title || '(sin título)'}
+                    </label>
+                    <span className={styles.count}>{wordCount} palabras</span>
+                  </div>
+                  <div className={styles.toolbar} role="toolbar" aria-label="Insertar Markdown">
+                    <button type="button" className={styles.tool} onClick={() => insertSnippet('**', '**')} title="Negrita">B</button>
+                    <button type="button" className={styles.tool} onClick={() => insertSnippet('*', '*')} title="Itálica">I</button>
+                    <button type="button" className={styles.tool} onClick={() => insertSnippet('[', '](https://)')} title="Enlace">Link</button>
+                    <button type="button" className={styles.tool} onClick={() => insertSnippet('`', '`')} title="Código">{"</>"}</button>
+                    <button type="button" className={styles.tool} onClick={() => insertSnippet('\n```ts\n', '\n```\n')} title="Bloque de código">{"{ } "}</button>
+                    <button type="button" className={styles.tool} onClick={() => insertSnippet('$', '$')} title="Fórmula">∑</button>
+                  </div>
+                  <textarea
+                    id="editor-content"
+                    ref={textareaRef}
+                    className={styles.textarea}
+                    value={content}
+                    onChange={(event) => setContent(event.target.value)}
+                    spellCheck={false}
+                  />
+                </div>
+
+                <div className={styles.field}>
+                  <p className={styles.label} aria-hidden="true">
+                    Vista previa
+                  </p>
+                  <div className={styles.previewBox}>
+                    <Suspense fallback={<p className={styles.status}>Cargando vista previa…</p>}>
+                      <MarkdownPreview content={content} />
+                    </Suspense>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : null}
         </>
       ) : null}
 
-      <div className={styles.split}>
-        <div className={styles.field}>
-          <div className={styles.editorHead}>
-            <label className={styles.label} htmlFor="editor-content">
-              Markdown · {activeTopic ? activeTopic.title || '(sin título)' : 'Intro del curso'}
-            </label>
-            <span className={styles.count}>{wordCount} palabras</span>
+      {!activeTopic ? (
+        <div className={styles.split}>
+          <div className={styles.field}>
+            <div className={styles.editorHead}>
+              <label className={styles.label} htmlFor="editor-content">
+                Markdown · Intro del curso
+              </label>
+              <span className={styles.count}>{wordCount} palabras</span>
+            </div>
+            <div className={styles.toolbar} role="toolbar" aria-label="Insertar Markdown">
+              <button type="button" className={styles.tool} onClick={() => insertSnippet('**', '**')} title="Negrita">B</button>
+              <button type="button" className={styles.tool} onClick={() => insertSnippet('*', '*')} title="Itálica">I</button>
+              <button type="button" className={styles.tool} onClick={() => insertSnippet('[', '](https://)')} title="Enlace">Link</button>
+              <button type="button" className={styles.tool} onClick={() => insertSnippet('`', '`')} title="Código">{"</>"}</button>
+              <button type="button" className={styles.tool} onClick={() => insertSnippet('\n```ts\n', '\n```\n')} title="Bloque de código">{"{ } "}</button>
+              <button type="button" className={styles.tool} onClick={() => insertSnippet('$', '$')} title="Fórmula">∑</button>
+            </div>
+            <textarea
+              id="editor-content"
+              ref={textareaRef}
+              className={styles.textarea}
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              spellCheck={false}
+            />
           </div>
-          <div className={styles.toolbar} role="toolbar" aria-label="Insertar Markdown">
-            <button type="button" className={styles.tool} onClick={() => insertSnippet('**', '**')} title="Negrita">B</button>
-            <button type="button" className={styles.tool} onClick={() => insertSnippet('*', '*')} title="Itálica">I</button>
-            <button type="button" className={styles.tool} onClick={() => insertSnippet('[', '](https://)')} title="Enlace">Link</button>
-            <button type="button" className={styles.tool} onClick={() => insertSnippet('`', '`')} title="Código">{"</>"}</button>
-            <button type="button" className={styles.tool} onClick={() => insertSnippet('\n```ts\n', '\n```\n')} title="Bloque de código">{"{ } "}</button>
-            <button type="button" className={styles.tool} onClick={() => insertSnippet('$', '$')} title="Fórmula">∑</button>
-          </div>
-          <textarea
-            id="editor-content"
-            ref={textareaRef}
-            className={styles.textarea}
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            spellCheck={false}
-          />
-        </div>
 
-        <div className={styles.field}>
-          <p className={styles.label} aria-hidden="true">
-            Vista previa
-          </p>
-          <div className={styles.previewBox}>
-            <Suspense fallback={<p className={styles.status}>Cargando vista previa…</p>}>
-              <MarkdownPreview content={content} />
-            </Suspense>
+          <div className={styles.field}>
+            <p className={styles.label} aria-hidden="true">
+              Vista previa
+            </p>
+            <div className={styles.previewBox}>
+              <Suspense fallback={<p className={styles.status}>Cargando vista previa…</p>}>
+                <MarkdownPreview content={content} />
+              </Suspense>
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
 
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={handleSave} disabled={pending}>
-          {pending ? 'Guardando…' : 'Guardar borrador'}
+        <Button variant="primary" onClick={handleSave} disabled={pending}>
+          {pending ? 'Guardando…' : 'Guardar'}
         </Button>
-        {!isNew && status === 'ARCHIVED' ? (
-          <Button variant="secondary" onClick={handleRestore} disabled={pending}>
-            Restaurar
-          </Button>
-        ) : (
-          <Button variant="primary" onClick={handlePublish} disabled={pending || isNew}>
-            Publicar
-          </Button>
-        )}
         {!isNew && (
-          <>
-            {status !== 'ARCHIVED' ? (
-              <Button variant="secondary" onClick={handleArchive} disabled={pending}>
-                Archivar
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={handleDelete} disabled={pending}>
-              Borrar
-            </Button>
-          </>
+          <Button variant="secondary" onClick={handleDelete} disabled={pending}>
+            Eliminar curso
+          </Button>
         )}
       </div>
     </div>

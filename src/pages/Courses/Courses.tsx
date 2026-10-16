@@ -1,23 +1,84 @@
 import { useQuery } from '@tanstack/react-query'
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue } from 'react'
+import { useSearchParams } from 'react-router'
 import CourseCard from '@/components/CourseCard/CourseCard'
-import { getCourses } from '@/lib/coursesApi'
+import { COURSES_PAGE_SIZE, getCourses, getTags } from '@/lib/coursesApi'
 import styles from './Courses.module.css'
 
+function parsePage(value: string | null): number {
+  const page = Number.parseInt(value ?? '1', 10)
+  return Number.isFinite(page) && page >= 1 ? page : 1
+}
+
 export default function Courses() {
-  const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query.trim())
+  const [searchParams, setSearchParams] = useSearchParams()
+  const qParam = searchParams.get('q') ?? ''
+  const tagParam = searchParams.get('tag') ?? ''
+  const page = parsePage(searchParams.get('page'))
+
+  // La URL es la fuente de verdad; se difiere solo la petición, no el input.
+  const deferredQuery = useDeferredValue(qParam.trim())
+
+  const tagsQuery = useQuery({
+    queryKey: ['tags'],
+    queryFn: getTags,
+    staleTime: 5 * 60 * 1000,
+  })
 
   const coursesQuery = useQuery({
-    queryKey: ['courses', deferredQuery],
-    queryFn: () => getCourses({ q: deferredQuery || undefined }),
+    queryKey: ['courses', deferredQuery, tagParam, page],
+    queryFn: () =>
+      getCourses({
+        q: deferredQuery || undefined,
+        tag: tagParam || undefined,
+        page,
+      }),
   })
 
   const total = coursesQuery.data?.total ?? 0
-  const hasFilters = query.trim() !== ''
+  const limit = coursesQuery.data?.limit ?? COURSES_PAGE_SIZE
+  const totalPages = Math.max(1, Math.ceil(total / limit))
+  const hasFilters = qParam.trim() !== '' || tagParam !== '' || page > 1
+
+  function handleQueryChange(value: string) {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value.trim()) {
+          next.set('q', value.trim())
+        } else {
+          next.delete('q')
+        }
+        next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  function updateParams(patch: { tag?: string; page?: number }) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      if (patch.tag !== undefined) {
+        if (patch.tag) {
+          next.set('tag', patch.tag)
+        } else {
+          next.delete('tag')
+        }
+      }
+      if (patch.page !== undefined) {
+        if (patch.page > 1) {
+          next.set('page', String(patch.page))
+        } else {
+          next.delete('page')
+        }
+      }
+      return next
+    })
+  }
 
   function clearFilters() {
-    setQuery('')
+    setSearchParams({})
   }
 
   return (
@@ -39,11 +100,29 @@ export default function Courses() {
             id="course-search"
             className={styles.input}
             type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            value={qParam}
+            onChange={(event) => handleQueryChange(event.target.value)}
             placeholder="Límites, matrices, Bayes…"
             autoComplete="off"
           />
+        </div>
+        <div className={styles.search}>
+          <label className={styles.label} htmlFor="course-tag">
+            Filtrar por tag
+          </label>
+          <select
+            id="course-tag"
+            className={styles.input}
+            value={tagParam}
+            onChange={(event) => updateParams({ tag: event.target.value, page: 1 })}
+          >
+            <option value="">Todos</option>
+            {(tagsQuery.data?.tags ?? []).map((tag) => (
+              <option key={tag.slug} value={tag.slug}>
+                {tag.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -69,6 +148,7 @@ export default function Courses() {
         <>
           <p className={styles.count} role="status">
             Mostrando {coursesQuery.data.courses.length} de {total} cursos
+            {totalPages > 1 ? ` · Página ${page} de ${totalPages}` : null}
           </p>
 
           {coursesQuery.data.courses.length > 0 ? (
@@ -94,6 +174,30 @@ export default function Courses() {
               ) : null}
             </div>
           )}
+
+          {totalPages > 1 ? (
+            <nav className={styles.pager} aria-label="Paginación de cursos">
+              <button
+                type="button"
+                className={styles.clearButton}
+                disabled={page <= 1}
+                onClick={() => updateParams({ page: page - 1 })}
+              >
+                ‹ Anterior
+              </button>
+              <span className={styles.count}>
+                {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className={styles.clearButton}
+                disabled={page >= totalPages}
+                onClick={() => updateParams({ page: page + 1 })}
+              >
+                Siguiente ›
+              </button>
+            </nav>
+          ) : null}
         </>
       )}
     </div>

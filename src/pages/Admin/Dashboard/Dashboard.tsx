@@ -34,8 +34,8 @@ export default function Dashboard() {
 
   const cards = [
     { label: 'Borradores', value: countsQuery.data.draft, to: '/admin/cursos?status=DRAFT' },
-    { label: 'Publicados', value: countsQuery.data.published, to: '/admin/cursos?status=PUBLISHED' },
-    { label: 'Archivados', value: countsQuery.data.archived, to: '/admin/cursos?status=ARCHIVED' },
+    { label: 'Activos', value: countsQuery.data.published, to: '/admin/cursos?status=PUBLISHED' },
+    { label: 'Inactivos', value: countsQuery.data.archived, to: '/admin/cursos?status=ARCHIVED' },
     { label: 'Usuarios', value: countsQuery.data.users, to: '/admin/usuarios' },
   ]
 

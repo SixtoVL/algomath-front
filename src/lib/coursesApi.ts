@@ -9,6 +9,7 @@ export interface ApiCourseListItem {
   cover_image: string | null
   topics_count: number
   published_at: string | null
+  requiresAccess: boolean
 }
 
 export interface ApiCourseList {
@@ -36,7 +37,9 @@ export interface ApiCourseDetail {
   cover_image?: string | null
   published_at?: string | null
   topics?: ApiCourseTopic[]
-  teaser?: boolean
+  tags?: { name: string; slug: string }[]
+  requiresAccess: boolean
+  access: boolean
 }
 
 export interface CourseFilters {
@@ -45,8 +48,13 @@ export interface CourseFilters {
   page?: number
 }
 
-export function getCourses(filters: CourseFilters = {}): Promise<ApiCourseList> {
-  const params = new URLSearchParams()
+export const COURSES_PAGE_SIZE = 12
+
+export function getTags(): Promise<{ tags: { name: string; slug: string }[] }> {
+  return api.get<{ tags: { name: string; slug: string }[] }>('/api/tags')
+}
+
+export function getCourses(filters: CourseFilters = {}): Promise<ApiCourseList> {  const params = new URLSearchParams()
   if (filters.q?.trim()) {
     params.set('q', filters.q.trim())
   }
@@ -80,7 +88,13 @@ export interface ApiTopicDetail {
   excerpt: string | null
   content_html?: string
   pdf_url?: string | null
-  teaser?: boolean
+  sections?: ApiTopicSection[]
+}
+
+export interface ApiTopicSection {
+  id: number
+  kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'QUIZ'
+  payload: Record<string, unknown>
 }
 
 export interface ApiTopicNeighbor {

@@ -110,18 +110,34 @@ export default function CourseDetail() {
               />
             ) : null}
             <h1 className={styles.title}>{course.title}</h1>
+            {course.tags && course.tags.length > 0 ? (
+              <ul className={styles.tags} aria-label="Tags del curso">
+                {course.tags.map((tag) => (
+                  <li key={tag.slug}>
+                    <Link
+                      to={`/cursos?tag=${encodeURIComponent(tag.slug)}`}
+                      className={styles.tag}
+                    >
+                      {tag.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {course.excerpt ? (
               <p className={styles.lead}>{course.excerpt}</p>
             ) : null}
           </header>
 
-          {course.teaser || !course.content_html ? (
+          {course.requiresAccess && !course.access ? (
             <p className={styles.teaser}>
               Este curso requiere acceso. Contáctame para entrar.
             </p>
-          ) : (
+          ) : null}
+
+          {course.content_html ? (
             <CourseBody html={course.content_html} />
-          )}
+          ) : null}
 
           {course.topics && course.topics.length > 0 ? (
             <Section eyebrow="Temario" title={`Contenido · ${course.topics.length} temas`}>

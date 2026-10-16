@@ -36,6 +36,9 @@ export default function CourseCard({ course }: CourseCardProps) {
             <p className={styles.level}>{course.level}</p>
           ) : null}
           <h3 className={styles.title}>{course.title}</h3>
+          {course.requiresAccess ? (
+            <p className={styles.level}>Requiere acceso</p>
+          ) : null}
           {course.excerpt ? (
             <p className={styles.excerpt}>{course.excerpt}</p>
           ) : null}

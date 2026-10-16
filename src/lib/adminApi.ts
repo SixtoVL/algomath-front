@@ -2,6 +2,13 @@ import { api } from './api'
 
 export type AdminCourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 export type TopicPdfSource = 'auto' | 'manual'
+export type CourseVisibility = 'PUBLIC' | 'PRIVATE' | 'CUSTOM'
+
+export const VISIBILITY_LABELS: Record<CourseVisibility, string> = {
+  PUBLIC: 'Público',
+  PRIVATE: 'Solo admin',
+  CUSTOM: 'Personalizado',
+}
 
 export interface AdminCourse {
   id: number
@@ -9,8 +16,14 @@ export interface AdminCourse {
   slug: string
   excerpt: string | null
   status: AdminCourseStatus
-  visibility: 'PUBLIC' | 'PRIVATE' | 'PROTECTED'
+  visibility: CourseVisibility
   updatedAt: string
+}
+
+export interface AdminGrant {
+  user_id: number
+  email: string
+  name: string
 }
 
 export interface AdminCourseDetail extends AdminCourse {
@@ -20,6 +33,7 @@ export interface AdminCourseDetail extends AdminCourse {
   content_md: string
   tags: string[]
   topics: AdminTopicDetail[]
+  grants: AdminGrant[]
 }
 
 export interface AdminTopicDetail {
@@ -31,6 +45,38 @@ export interface AdminTopicDetail {
   sort_order: number
   pdf_url: string | null
   pdf_source: TopicPdfSource
+  sections: TopicSection[]
+}
+
+export type SectionKind = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'QUIZ'
+
+export interface TopicSection {
+  id: number
+  kind: SectionKind
+  payload: Record<string, unknown>
+  sort_order: number
+}
+
+export interface QuizQuestion {
+  q: string
+  options: string[]
+  answer: number
+  explanation?: string
+}
+
+export type SectionInput =
+  | { kind: 'TEXT'; markdown: string }
+  | { kind: 'IMAGE'; url: string; caption?: string }
+  | { kind: 'VIDEO'; url: string }
+  | { kind: 'PDF'; url: string; title?: string }
+  | { kind: 'QUIZ'; questions: QuizQuestion[] }
+
+export interface SectionPatch {
+  markdown?: string
+  url?: string
+  caption?: string | null
+  title?: string | null
+  questions?: QuizQuestion[]
 }
 
 export interface AdminUser {
@@ -57,12 +103,11 @@ export interface AdminCounts {
 
 export interface CourseInput {
   title: string
-  slug: string
   excerpt?: string
   level?: string
   duration?: string
   cover_image?: string
-  visibility?: 'PUBLIC' | 'PRIVATE' | 'PROTECTED'
+  visibility?: CourseVisibility
   content_md: string
   tags?: string[]
 }
@@ -78,10 +123,16 @@ export function getAdminCounts(): Promise<AdminCounts> {
   return api.get<AdminCounts>('/api/admin/counts')
 }
 
-export function getAdminCourses(status?: AdminCourseStatus): Promise<AdminCourse[]> {
-  const query = status ? `?status=${status}` : ''
+export function getAdminCourses(
+  status?: AdminCourseStatus,
+  q?: string,
+): Promise<AdminCourse[]> {
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (q?.trim()) params.set('q', q.trim())
+  const query = params.toString()
   return api
-    .get<{ courses: AdminCourse[] }>(`/api/admin/courses${query}`)
+    .get<{ courses: AdminCourse[] }>(`/api/admin/courses${query ? `?${query}` : ''}`)
     .then((body) => body.courses)
 }
 
@@ -110,6 +161,24 @@ export function archiveCourse(slug: string): Promise<{ ok: boolean }> {
 
 export function restoreCourse(slug: string): Promise<{ ok: boolean }> {
   return api.post(`/api/courses/${encodeURIComponent(slug)}/restore`)
+}
+
+export function unpublishCourse(slug: string): Promise<{ ok: boolean }> {
+  return api.post(`/api/courses/${encodeURIComponent(slug)}/unpublish`)
+}
+
+export function getGrants(slug: string): Promise<AdminGrant[]> {
+  return api
+    .get<{ grants: AdminGrant[] }>(`/api/courses/${encodeURIComponent(slug)}/grants`)
+    .then((body) => body.grants)
+}
+
+export function addGrant(slug: string, userId: number): Promise<{ ok: boolean }> {
+  return api.post(`/api/courses/${encodeURIComponent(slug)}/grants`, { user_id: userId })
+}
+
+export function removeGrant(slug: string, userId: number): Promise<void> {
+  return api.del(`/api/courses/${encodeURIComponent(slug)}/grants/${userId}`)
 }
 
 export function deleteCourse(slug: string): Promise<void> {
@@ -142,6 +211,50 @@ export function deleteTopic(courseSlug: string, topicSlug: string): Promise<void
 
 export function reorderTopics(courseSlug: string, order: number[]): Promise<{ ok: boolean }> {
   return api.put(`/api/courses/${encodeURIComponent(courseSlug)}/topics/reorder`, { order })
+}
+
+export function createSection(
+  courseSlug: string,
+  topicSlug: string,
+  input: SectionInput,
+): Promise<{ section: { id: number; kind: SectionKind } }> {
+  return api.post(
+    `/api/courses/${encodeURIComponent(courseSlug)}/${encodeURIComponent(topicSlug)}/sections`,
+    input,
+  )
+}
+
+export function updateSection(
+  courseSlug: string,
+  topicSlug: string,
+  id: number,
+  input: SectionPatch,
+): Promise<{ ok: boolean }> {
+  return api.patch(
+    `/api/courses/${encodeURIComponent(courseSlug)}/${encodeURIComponent(topicSlug)}/sections/${id}`,
+    input,
+  )
+}
+
+export function deleteSection(
+  courseSlug: string,
+  topicSlug: string,
+  id: number,
+): Promise<void> {
+  return api.del(
+    `/api/courses/${encodeURIComponent(courseSlug)}/${encodeURIComponent(topicSlug)}/sections/${id}`,
+  )
+}
+
+export function reorderSections(
+  courseSlug: string,
+  topicSlug: string,
+  order: number[],
+): Promise<{ ok: boolean }> {
+  return api.put(
+    `/api/courses/${encodeURIComponent(courseSlug)}/${encodeURIComponent(topicSlug)}/sections/reorder`,
+    { order },
+  )
 }
 
 export function getAdminUsers(): Promise<AdminUser[]> {
@@ -222,26 +335,4 @@ export async function uploadPdfFile(file: File): Promise<UploadedPdf> {
 
 export async function uploadImageFile(file: File): Promise<UploadedPdf> {
   return uploadFile(file, 'image')
-}
-
-export async function regenerateTopicPdf(
-  courseSlug: string,
-  topicSlug: string,
-): Promise<{ pdf_url: string }> {
-  const body = await api.post<{ ok: boolean; pdf_url: string }>(
-    `/api/courses/${encodeURIComponent(courseSlug)}/${encodeURIComponent(topicSlug)}/pdf/regenerate`,
-    {},
-  )
-  return { pdf_url: body.pdf_url }
-}
-
-export async function setTopicPdf(
-  courseSlug: string,
-  topicSlug: string,
-  patch: { pdf_url?: string | null; pdf_source?: TopicPdfSource },
-): Promise<void> {
-  await api.patch(
-    `/api/courses/${encodeURIComponent(courseSlug)}/${encodeURIComponent(topicSlug)}`,
-    patch,
-  )
 }
