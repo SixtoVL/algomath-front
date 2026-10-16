@@ -165,7 +165,7 @@
   text-decoration: none;
 }
 
-.teaser {
+.notice {
   max-width: 40rem;
   padding: var(--space-6);
   font-size: var(--font-size-lg);

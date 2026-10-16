@@ -83,15 +83,17 @@ src/
 │   │                     (con sesión muestra NotFound: no existe para miembros)
 │   ├── Courses/          listado /cursos desde la API (reutiliza CourseCard)
 │   ├── CourseDetail/     detalle /cursos/:slug con temario enlazable
-│   ├── TopicDetail/      detalle /cursos/:slug/:topicSlug con vecinos
-│   │                     y pestañas HTML | PDF (tab local, sin descarga)
+  │   ├── TopicDetail/      detalle /cursos/:slug/:topicSlug con vecinos
+  │   │                     y secciones en orden (texto, imagen, video,
+  │   │                     PDF inline, quiz) o legacy (visor / artículo)
 │   ├── Login/            login real contra /api/auth/login
 │   ├── Profile/          /perfil bajo RequireAuth (nombre + avatar URL)
 │   ├── Admin/            /admin bajo RequireAdmin (conectado al back:
 │   │                     crear/editar/publicar/archivar, temas, imágenes,
 │   │                     usuarios e invitaciones)
-│   │                     Dashboard, CourseList, CourseEditor (lazy + TopicPdf),
-│   │                     Files y Users privados
+  │   │                     Dashboard, CourseList, CourseEditor (secciones
+  │   │                     por tema, visibilidad + pases, Guardar unificado),
+  │   │                     Files y Users privados
 │   └── NotFound/         página 404, sin componentes privados
 │
 ├── lib/                  cliente API y lógica compartida

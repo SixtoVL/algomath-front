@@ -130,7 +130,7 @@ export default function CourseDetail() {
           </header>
 
           {course.requiresAccess && !course.access ? (
-            <p className={styles.teaser}>
+            <p className={styles.notice}>
               Este curso requiere acceso. Contáctame para entrar.
             </p>
           ) : null}
