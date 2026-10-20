@@ -3,6 +3,7 @@ import { RequireAdmin, RequireAuth } from './guards'
 import AdminLayout from '@/layouts/AdminLayout/AdminLayout'
 import RootLayout from '@/layouts/RootLayout/RootLayout'
 import About from '@/pages/About/About'
+import ChangePassword from '@/pages/ChangePassword/ChangePassword'
 import CourseDetail from '@/pages/CourseDetail/CourseDetail'
 import Courses from '@/pages/Courses/Courses'
 import Home from '@/pages/Home/Home'
@@ -34,6 +35,7 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      { path: 'cambiar-password', element: <ChangePassword /> },
       {
         element: <RootLayout />,
         children: [
@@ -55,7 +57,7 @@ export const router = createBrowserRouter([
           { path: 'cursos', element: <CourseList /> },
           { path: 'cursos/nuevo', element: <CourseEditor /> },
           { path: 'cursos/:slug', element: <CourseEditor /> },
-          { path: 'imagenes', element: <Files /> },
+          { path: 'archivos', element: <Files /> },
           { path: 'usuarios', element: <Users /> },
         ],
       },

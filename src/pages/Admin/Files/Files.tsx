@@ -1,68 +1,111 @@
-import { useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
+import AdminRow from '@/components/AdminRow/AdminRow'
+import AdminSkeleton from '@/components/AdminSkeleton/AdminSkeleton'
 import Button from '@/components/Button/Button'
-import { uploadImageFile } from '@/lib/adminApi'
+import StatusBadge from '@/components/StatusBadge/StatusBadge'
+import { ApiError } from '@/lib/api'
+import { deleteAdminFile, getAdminFiles } from '@/lib/adminApi'
 import styles from './Files.module.css'
 
-export default function Files() {
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [uploadedUrl, setUploadedUrl] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${bytes} B`
+}
 
-  async function handleFile(file: File | undefined) {
-    if (!file) return
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString('es-MX', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+export default function Files() {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const [pendingId, setPendingId] = useState<number | null>(null)
+
+  const filesQuery = useQuery({
+    queryKey: ['admin-files'],
+    queryFn: getAdminFiles,
+  })
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ['admin-files'] })
+  }
+
+  async function handleDelete(id: number, name: string) {
+    if (!window.confirm(`¿Eliminar "${name}"? Esta acción no se puede deshacer.`)) return
     setError(null)
-    setUploadedUrl(null)
-    setPending(true)
+    setPendingId(id)
     try {
-      const uploaded = await uploadImageFile(file)
-      setUploadedUrl(uploaded.url)
-    } catch {
-      setError('No se pudo subir la imagen. Revisa el tipo y el tamaño.')
+      await deleteAdminFile(id)
+      refresh()
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo eliminar el archivo. Inténtalo de nuevo.',
+      )
     } finally {
-      setPending(false)
-      if (fileRef.current) fileRef.current.value = ''
+      setPendingId(null)
     }
   }
 
   return (
     <div>
-      <AdminPageHeader title="Imágenes" />
-      <div className={styles.uploader}>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml"
-          className={styles.file}
-          aria-label="Subir imagen"
-          disabled={pending}
-          onChange={(event) => handleFile(event.target.files?.[0])}
-        />
-        {pending ? (
-          <p className={styles.status} role="status">
-            Subiendo…
+      <AdminPageHeader title="Archivos" />
+      {error ? (
+        <p className={styles.formError} role="alert">
+          {error}
+        </p>
+      ) : null}
+      {filesQuery.isPending ? <AdminSkeleton variant="rows" count={5} /> : null}
+      {filesQuery.isError ? (
+        <p className={styles.formError} role="alert">
+          No se pudo cargar la lista de archivos.
+        </p>
+      ) : null}
+      {filesQuery.data ? (
+        filesQuery.data.files.length === 0 ? (
+          <p className={styles.empty}>
+            Aún no hay archivos. Sube imágenes o PDFs desde el editor de cursos.
           </p>
-        ) : null}
-        {error ? (
-          <p className={styles.formError} role="alert">
-            {error}
-          </p>
-        ) : null}
-        {uploadedUrl ? (
-          <p className={styles.formOk} role="status">
-            Subida lista: <code className={styles.code}>{uploadedUrl}</code>
-          </p>
-        ) : null}
-      </div>
-      <p className={styles.empty}>
-        Pega la URL en el editor o en la portada del curso.
-      </p>
-      <div className={styles.actions}>
-        <Button to="/admin/cursos/nuevo" variant="secondary" size="sm">
-          Ir al editor
-        </Button>
-      </div>
+        ) : (
+          <ul className={styles.list}>
+            {filesQuery.data.files.map((file) => (
+              <AdminRow
+                key={file.id}
+                title={file.name}
+                meta={`${file.mime.startsWith('image/') ? 'Imagen' : 'PDF'} · ${formatSize(
+                  file.size,
+                )} · ${formatDate(file.created_at)}${
+                  file.uploaded_by_name ? ` · ${file.uploaded_by_name}` : ''
+                }`}
+                action={
+                  <>
+                    {file.in_use ? (
+                      <StatusBadge tone="info">En uso</StatusBadge>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={pendingId === file.id}
+                        onClick={() => void handleDelete(file.id, file.name)}
+                      >
+                        {pendingId === file.id ? 'Eliminando…' : 'Eliminar'}
+                      </Button>
+                    )}
+                  </>
+                }
+              />
+            ))}
+          </ul>
+        )
+      ) : null}
     </div>
   )
 }

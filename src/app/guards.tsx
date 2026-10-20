@@ -13,6 +13,13 @@ export function RequireAuth() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
+  if (
+    session.data.user.must_change_password &&
+    location.pathname !== '/cambiar-password'
+  ) {
+    return <Navigate to="/cambiar-password" replace />
+  }
+
   return <Outlet />
 }
 
@@ -26,6 +33,13 @@ export function RequireAdmin() {
 
   if (session.isError) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+
+  if (
+    session.data.user.must_change_password &&
+    location.pathname !== '/cambiar-password'
+  ) {
+    return <Navigate to="/cambiar-password" replace />
   }
 
   if (session.data.user.role !== 'ADMIN') {

@@ -49,6 +49,10 @@
   color: var(--color-text-muted);
 }
 
+.cardTitle {
+  font-size: var(--font-size-lg);
+}
+
 .form {
   display: grid;
   gap: var(--space-4);

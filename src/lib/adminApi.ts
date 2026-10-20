@@ -1,4 +1,4 @@
-import { api } from './api'
+import { api, apiRequest } from './api'
 
 export type AdminCourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 export type TopicPdfSource = 'auto' | 'manual'
@@ -79,19 +79,22 @@ export interface SectionPatch {
   questions?: QuizQuestion[]
 }
 
+export type UserPlan = 'MONTHLY' | 'SEMESTRAL' | 'ANNUAL' | null
+
+export const PLAN_LABELS: Record<string, string> = {
+  MONTHLY: 'Mensual',
+  SEMESTRAL: 'Semestral',
+  ANNUAL: 'Anual',
+}
+
 export interface AdminUser {
   id: number
   email: string
   name: string
   role: 'ADMIN' | 'USER'
   status: 'ACTIVE' | 'DISABLED'
-}
-
-export interface AdminInvitation {
-  id: number
-  email: string
-  role: 'ADMIN' | 'USER'
-  expiresAt: string
+  plan: UserPlan
+  must_change_password: boolean
 }
 
 export interface AdminCounts {
@@ -99,6 +102,17 @@ export interface AdminCounts {
   published: number
   archived: number
   users: number
+  revenue: AdminRevenue
+}
+
+export interface AdminRevenue {
+  total: number
+  byPlan: {
+    monthly: { count: number; amount: number }
+    semestral: { count: number; amount: number }
+    annual: { count: number; amount: number }
+  }
+  monthlySeries: { month: string; revenue: number }[]
 }
 
 export interface CourseInput {
@@ -261,42 +275,28 @@ export function getAdminUsers(): Promise<AdminUser[]> {
   return api.get<{ users: AdminUser[] }>('/api/users').then((body) => body.users)
 }
 
+export function createAdminUser(input: {
+  email: string
+  name: string
+  role: 'ADMIN' | 'USER'
+  plan?: UserPlan
+}): Promise<{ user: AdminUser; tempPassword: string }> {
+  return api.post('/api/users', input)
+}
+
+export function resetUserPassword(id: number): Promise<{ tempPassword: string }> {
+  return api.post(`/api/users/${id}/reset-password`)
+}
+
 export function updateUser(
   id: number,
-  input: { status?: 'ACTIVE' | 'DISABLED'; role?: 'ADMIN' | 'USER' },
+  input: {
+    status?: 'ACTIVE' | 'DISABLED'
+    role?: 'ADMIN' | 'USER'
+    plan?: UserPlan
+  },
 ): Promise<{ ok: boolean }> {
   return api.patch(`/api/users/${id}`, input)
-}
-
-interface ApiInvitation {
-  id: number
-  email: string
-  role: 'ADMIN' | 'USER'
-  expires_at: string
-}
-
-export function getAdminInvitations(): Promise<AdminInvitation[]> {
-  return api
-    .get<{ invitations: ApiInvitation[] }>('/api/invitations')
-    .then((body) =>
-      body.invitations.map((inv) => ({
-        id: inv.id,
-        email: inv.email,
-        role: inv.role,
-        expiresAt: inv.expires_at,
-      })),
-    )
-}
-
-export function createInvitation(
-  email: string,
-  role: 'ADMIN' | 'USER',
-): Promise<{ invitation: { id: number; email: string }; registerToken: string }> {
-  return api.post('/api/invitations', { email, role })
-}
-
-export function deleteInvitation(id: number): Promise<void> {
-  return api.del(`/api/invitations/${id}`)
 }
 
 export function getAdminTags(): Promise<string[]> {
@@ -315,18 +315,18 @@ export interface UploadedPdf {
 async function uploadFile(file: File, kind: 'pdf' | 'image'): Promise<UploadedPdf> {
   const form = new FormData()
   form.append('file', file, file.name)
-  const response = await fetch(`/api/files?kind=${kind}`, {
-    method: 'POST',
-    credentials: 'include',
-    body: form,
-  })
-  if (!response.ok) {
+  try {
+    const body = await apiRequest<{ file: UploadedPdf }>(`/api/files?kind=${kind}`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(60_000),
+    })
+    return body.file
+  } catch {
     throw new Error(
       kind === 'pdf' ? 'No se pudo subir el PDF.' : 'No se pudo subir la imagen.',
     )
   }
-  const body = (await response.json()) as { file: UploadedPdf }
-  return body.file
 }
 
 export async function uploadPdfFile(file: File): Promise<UploadedPdf> {
@@ -335,4 +335,23 @@ export async function uploadPdfFile(file: File): Promise<UploadedPdf> {
 
 export async function uploadImageFile(file: File): Promise<UploadedPdf> {
   return uploadFile(file, 'image')
+}
+
+export interface AdminFile {
+  id: number
+  name: string
+  url: string
+  mime: string
+  size: number
+  created_at: string
+  uploaded_by_name: string | null
+  in_use: boolean
+}
+
+export function getAdminFiles(): Promise<{ files: AdminFile[] }> {
+  return api.get('/api/files')
+}
+
+export function deleteAdminFile(id: number): Promise<{ ok: boolean }> {
+  return api.del(`/api/files/${id}`)
 }

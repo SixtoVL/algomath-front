@@ -1,3 +1,5 @@
+import { queryClient } from './queryClient'
+
 export interface ApiErrorBody {
   error: { code: string; message: string }
 }
@@ -43,13 +45,51 @@ function toApiError(status: number, body: unknown): ApiError {
 
 const REQUEST_TIMEOUT_MS = 15_000
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+// Rutas cuyo 401 es real (credenciales inválidas o refresh token malo):
+// nunca deben disparar el flujo de renovación.
+const NO_REFRESH_PATHS = new Set(['/api/auth/login', '/api/auth/refresh'])
+
+// Single-flight: todas las peticiones 401 concurrentes comparten un solo
+// intento de refresh. Falla => sesión muerta hasta el próximo login OK.
+let refreshPromise: Promise<boolean> | null = null
+let sessionDead = false
+
+function sessionExpired(): void {
+  if (sessionDead) return
+  sessionDead = true
+  void queryClient.invalidateQueries({ queryKey: ['session'] })
+}
+
+function tryRefresh(): Promise<boolean> {
+  if (sessionDead) {
+    return Promise.resolve(false)
+  }
+  if (!refreshPromise) {
+    refreshPromise = fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
+}
+
+async function request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (!headers.has('Content-Type') && init.body !== undefined && !(init.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
+  }
   let response: Response
   try {
     response = await fetch(path, {
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...init.headers },
       ...init,
+      headers,
       signal: init.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
   } catch (error) {
@@ -58,11 +98,32 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor.')
   }
+
+  if (response.status === 401 && !NO_REFRESH_PATHS.has(path)) {
+    if (retried) {
+      sessionExpired()
+    } else {
+      const refreshed = await tryRefresh()
+      if (refreshed) {
+        return request<T>(path, init, true)
+      }
+      sessionExpired()
+    }
+  } else if (response.ok && path === '/api/auth/login') {
+    sessionDead = false
+  }
+
   const body = await parseBody(response)
   if (!response.ok) {
     throw toApiError(response.status, body)
   }
   return body as T
+}
+
+// Entry point para peticiones con body no-JSON (FormData en subidas).
+// Hereda el mismo flujo de refresh-on-401 que `api`.
+export function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
+  return request<T>(path, init)
 }
 
 export const api = {

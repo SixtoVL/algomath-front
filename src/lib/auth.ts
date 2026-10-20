@@ -7,6 +7,7 @@ export interface SessionUser {
   name: string
   avatar: string | null
   role: string
+  must_change_password: boolean
 }
 
 export function login(input: { email: string; password: string }): Promise<{
@@ -28,6 +29,10 @@ export function updateProfile(input: {
   avatar?: string
 }): Promise<{ user: SessionUser }> {
   return api.patch('/api/users/me', input)
+}
+
+export function changePassword(newPassword: string): Promise<{ ok: boolean }> {
+  return api.post('/api/auth/change-password', { newPassword })
 }
 
 export function useSession() {

@@ -8,90 +8,242 @@ import Button from '@/components/Button/Button'
 import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import { ApiError } from '@/lib/api'
 import {
-  createInvitation,
-  deleteInvitation,
-  getAdminInvitations,
+  createAdminUser,
   getAdminUsers,
+  resetUserPassword,
   updateUser,
 } from '@/lib/adminApi'
+import type { UserPlan } from '@/lib/adminApi'
 import styles from './Users.module.css'
+
+function copyToClipboard(text: string) {
+  void navigator.clipboard?.writeText(text).catch(() => undefined)
+}
 
 export default function Users() {
   const queryClient = useQueryClient()
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [inviteRole, setInviteRole] = useState<'ADMIN' | 'USER'>('USER')
-  const [inviteError, setInviteError] = useState<string | null>(null)
-  const [inviteOk, setInviteOk] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [newEmail, setNewEmail] = useState('')
+  const [newName, setNewName] = useState('')
+  const [newRole, setNewRole] = useState<'ADMIN' | 'USER'>('USER')
+  const [newPlan, setNewPlan] = useState<UserPlan>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [formPending, setFormPending] = useState(false)
+
+  const [createdInfo, setCreatedInfo] = useState<{
+    email: string
+    tempPassword: string
+  } | null>(null)
+  const [resetInfo, setResetInfo] = useState<{
+    email: string
+    tempPassword: string
+  } | null>(null)
 
   const usersQuery = useQuery({
     queryKey: ['admin-users'],
     queryFn: getAdminUsers,
   })
-  const invitationsQuery = useQuery({
-    queryKey: ['admin-invitations'],
-    queryFn: getAdminInvitations,
-  })
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
-    void queryClient.invalidateQueries({ queryKey: ['admin-invitations'] })
   }
 
-  function copyLink(token: string) {
-    const link = `${window.location.origin}/register?token=${token}`
-    void navigator.clipboard?.writeText(link).catch(() => undefined)
-  }
-
-  async function handleInvite(event: FormEvent) {
+  async function handleCreate(event: FormEvent) {
     event.preventDefault()
-    const email = inviteEmail.trim()
-    if (!email) return
-    setInviteError(null)
-    setInviteOk(null)
-    setPending(true)
+    setFormError(null)
+    setFormPending(true)
     try {
-      const result = await createInvitation(email, inviteRole)
-      setInviteEmail('')
-      setInviteOk(`Invitación creada para ${result.invitation.email}.`)
+      const result = await createAdminUser({
+        email: newEmail.trim(),
+        name: newName.trim(),
+        role: newRole,
+        plan: newPlan,
+      })
+      setCreatedInfo({ email: result.user.email, tempPassword: result.tempPassword })
+      setNewEmail('')
+      setNewName('')
+      setNewRole('USER')
+      setNewPlan(null)
+      setFormOpen(false)
       refresh()
-      copyLink(result.registerToken)
     } catch (error) {
-      setInviteError(
-        error instanceof ApiError ? error.message : 'No se pudo crear la invitación.',
+      setFormError(
+        error instanceof ApiError ? error.message : 'No se pudo crear el usuario.',
       )
     } finally {
-      setPending(false)
+      setFormPending(false)
     }
   }
 
-  async function handleUserUpdate(
-    id: number,
-    input: { status?: 'ACTIVE' | 'DISABLED'; role?: 'ADMIN' | 'USER' },
-  ) {
+  async function handleToggleStatus(id: number, current: 'ACTIVE' | 'DISABLED') {
     try {
-      await updateUser(id, input)
+      await updateUser(id, { status: current === 'ACTIVE' ? 'DISABLED' : 'ACTIVE' })
       refresh()
     } catch {
       /* el error se refleja al no cambiar la lista */
     }
   }
 
-  async function handleRevoke(id: number) {
+  async function handleResetPassword(id: number, email: string) {
     try {
-      await deleteInvitation(id)
+      const result = await resetUserPassword(id)
+      setResetInfo({ email, tempPassword: result.tempPassword })
+    } catch {
+      /* silencioso */
+    }
+  }
+
+  async function handlePlanChange(id: number, plan: UserPlan) {
+    try {
+      await updateUser(id, { plan })
       refresh()
     } catch {
-      /* idem */
+      /* el error se refleja al no cambiar la lista */
     }
   }
 
   return (
     <div className={styles.page}>
-      <AdminPageHeader title="Usuarios" />
+      <AdminPageHeader
+        title="Usuarios"
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setFormOpen((open) => !open)}
+          >
+            {formOpen ? 'Cancelar' : 'Nuevo usuario'}
+          </Button>
+        }
+      />
+
+      {createdInfo ? (
+        <div className={styles.tempBanner} role="status">
+          <p>
+            <strong>Usuario creado:</strong> {createdInfo.email}
+          </p>
+          <p>
+            Contraseña temporal:{' '}
+            <code className={styles.tempPassword}>{createdInfo.tempPassword}</code>
+          </p>
+          <p className={styles.tempHint}>
+            Solo se muestra una vez. Pásala al usuario para que inicie sesión y la
+            cambie.
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => copyToClipboard(createdInfo.tempPassword)}
+          >
+            Copiar contraseña
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setCreatedInfo(null)}>
+            Cerrar
+          </Button>
+        </div>
+      ) : null}
+
+      {resetInfo ? (
+        <div className={styles.tempBanner} role="status">
+          <p>
+            <strong>Contraseña restablecida para:</strong> {resetInfo.email}
+          </p>
+          <p>
+            Nueva contraseña temporal:{' '}
+            <code className={styles.tempPassword}>{resetInfo.tempPassword}</code>
+          </p>
+          <p className={styles.tempHint}>
+            Solo se muestra una vez. El usuario deberá cambiarla al iniciar sesión.
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => copyToClipboard(resetInfo.tempPassword)}
+          >
+            Copiar contraseña
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setResetInfo(null)}>
+            Cerrar
+          </Button>
+        </div>
+      ) : null}
+
+      {formOpen ? (
+        <form className={styles.createUserForm} onSubmit={handleCreate}>
+          {formError ? (
+            <p className={styles.formError} role="alert">
+              {formError}
+            </p>
+          ) : null}
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="user-email">
+              Email
+            </label>
+            <input
+              id="user-email"
+              className={styles.input}
+              type="email"
+              value={newEmail}
+              onChange={(event) => setNewEmail(event.target.value)}
+              placeholder="nuevo@email.com"
+              required
+            />
+          </div>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="user-name">
+              Nombre
+            </label>
+            <input
+              id="user-name"
+              className={styles.input}
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              placeholder="Nombre completo"
+              required
+              maxLength={120}
+            />
+          </div>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="user-role">
+              Rol
+            </label>
+            <select
+              id="user-role"
+              className={styles.input}
+              value={newRole}
+              onChange={(event) => setNewRole(event.target.value as 'ADMIN' | 'USER')}
+            >
+              <option value="USER">USER</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+          </div>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="user-plan">
+              Plan
+            </label>
+            <select
+              id="user-plan"
+              className={styles.input}
+              value={newPlan ?? ''}
+              onChange={(event) =>
+                setNewPlan((event.target.value || null) as UserPlan)
+              }
+            >
+              <option value="">Sin plan</option>
+              <option value="MONTHLY">Mensual ($150)</option>
+              <option value="SEMESTRAL">Semestral ($750)</option>
+              <option value="ANNUAL">Anual ($1,250)</option>
+            </select>
+          </div>
+          <Button variant="primary" size="sm" type="submit" disabled={formPending}>
+            {formPending ? 'Creando…' : 'Crear usuario'}
+          </Button>
+        </form>
+      ) : null}
 
       {usersQuery.isPending ? (
-        <AdminSkeleton variant="rows" count={2} />
+        <AdminSkeleton variant="rows" count={3} />
       ) : usersQuery.isError || !usersQuery.data ? (
         <p className={styles.status} role="alert">
           No se pudieron cargar los usuarios.
@@ -108,14 +260,30 @@ export default function Users() {
                   <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>
                     {user.status === 'ACTIVE' ? 'Activo' : 'Deshabilitado'}
                   </StatusBadge>
+                  <select
+                    className={`${styles.planSelect} ${user.plan ? styles.planSelectActive : ''}`}
+                    value={user.plan ?? ''}
+                    onChange={(event) =>
+                      void handlePlanChange(user.id, (event.target.value || null) as UserPlan)
+                    }
+                    aria-label={`Plan de ${user.name}`}
+                  >
+                    <option value="">Sin plan</option>
+                    <option value="MONTHLY">Mensual</option>
+                    <option value="SEMESTRAL">Semestral</option>
+                    <option value="ANNUAL">Anual</option>
+                  </select>
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() =>
-                      handleUserUpdate(user.id, {
-                        status: user.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE',
-                      })
-                    }
+                    onClick={() => void handleResetPassword(user.id, user.email)}
+                  >
+                    Restablecer clave
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleToggleStatus(user.id, user.status)}
                   >
                     {user.status === 'ACTIVE' ? 'Deshabilitar' : 'Activar'}
                   </Button>
@@ -124,77 +292,6 @@ export default function Users() {
             />
           ))}
         </ul>
-      )}
-
-      <h2 className={styles.subtitle}>Invitar usuario</h2>
-      <form className={styles.inviteForm} onSubmit={handleInvite}>
-        {inviteError ? (
-          <p className={styles.formError} role="alert">
-            {inviteError}
-          </p>
-        ) : null}
-        {inviteOk ? (
-          <p className={styles.formOk} role="status">
-            {inviteOk} Link copiado al portapapeles.
-          </p>
-        ) : null}
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="invite-email">
-            Email
-          </label>
-          <input
-            id="invite-email"
-            className={styles.input}
-            type="email"
-            value={inviteEmail}
-            onChange={(event) => setInviteEmail(event.target.value)}
-            placeholder="nuevo@email.com"
-            required
-          />
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="invite-role">
-            Rol
-          </label>
-          <select
-            id="invite-role"
-            className={styles.input}
-            value={inviteRole}
-            onChange={(event) => setInviteRole(event.target.value as 'ADMIN' | 'USER')}
-          >
-            <option value="USER">USER</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-        </div>
-        <Button variant="primary" size="sm" type="submit" disabled={pending}>
-          {pending ? 'Enviando…' : 'Enviar invitación'}
-        </Button>
-      </form>
-
-      <h2 className={styles.subtitle}>Invitaciones vigentes</h2>
-      {invitationsQuery.isPending ? (
-        <AdminSkeleton variant="rows" count={1} />
-      ) : invitationsQuery.data && invitationsQuery.data.length > 0 ? (
-        <ul className={styles.list}>
-          {invitationsQuery.data.map((invitation) => (
-            <AdminRow
-              key={invitation.id}
-              title={invitation.email}
-              meta={invitation.role}
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleRevoke(invitation.id)}
-                >
-                  Revocar
-                </Button>
-              }
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className={styles.status}>No hay invitaciones vigentes.</p>
       )}
     </div>
   )

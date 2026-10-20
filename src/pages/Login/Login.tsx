@@ -18,6 +18,9 @@ export default function Login() {
   const [pending, setPending] = useState(false)
 
   if (session.isSuccess) {
+    if (session.data.user.must_change_password) {
+      return <Navigate to="/cambiar-password" replace />
+    }
     const from =
       (location.state as { from?: string } | null)?.from ?? '/cursos'
     return <Navigate to={from} replace />
@@ -28,8 +31,12 @@ export default function Login() {
     setError(null)
     setPending(true)
     try {
-      await login({ email: email.trim(), password })
+      const result = await login({ email: email.trim(), password })
       await queryClient.invalidateQueries({ queryKey: ['session'] })
+      if (result.user.must_change_password) {
+        navigate('/cambiar-password', { replace: true })
+        return
+      }
       const from =
         (location.state as { from?: string } | null)?.from ?? '/cursos'
       navigate(from, { replace: true })
@@ -50,7 +57,7 @@ export default function Login() {
         <p className={styles.eyebrow}>Acceso</p>
         <h1 className={styles.title}>Iniciar sesión</h1>
         <p className={styles.lead}>
-          El acceso es solo por invitación. Si tienes cuenta, entra aquí.
+          Ingresa con tu correo y contraseña.
         </p>
 
         <form className={styles.form} onSubmit={handleSubmit}>

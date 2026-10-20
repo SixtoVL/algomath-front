@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams, useBlocker } from 'react-router'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import Button from '@/components/Button/Button'
 import CardMenu from '@/components/CardMenu/CardMenu'
@@ -282,6 +282,63 @@ function blankSection(kind: SectionKind): DraftSection {
   }
 }
 
+// Serialización estable de todo el formulario para detectar "suciedad":
+// si el snapshot actual difiere del baseline (guardado o hidratado del
+// servidor), hay cambios sin guardar. No incluye campos transitorios
+// (activeDoc, pending, errores, picks).
+interface SnapshotInput {
+  title: string
+  excerpt: string
+  level: string
+  duration: string
+  coverImage: string
+  visibility: CourseVisibility
+  statusField: AdminCourseStatus
+  tags: string[]
+  grants: AdminGrant[]
+  introContent: string
+  topics: DraftTopic[]
+  removedSlugs: string[]
+}
+
+function snapshot(input: SnapshotInput): string {
+  return JSON.stringify({
+    title: input.title,
+    excerpt: input.excerpt,
+    level: input.level,
+    duration: input.duration,
+    coverImage: input.coverImage,
+    visibility: input.visibility,
+    statusField: input.statusField,
+    tags: input.tags,
+    grants: input.grants.map((grant) => grant.user_id),
+    introContent: input.introContent,
+    removedSlugs: input.removedSlugs,
+    topics: input.topics.map((topic) => ({
+      id: topic.id ?? null,
+      title: topic.title,
+      slug: topic.slug,
+      excerpt: topic.excerpt,
+      content: topic.content,
+      removedSections: topic.removedSections,
+      sections: topic.sections.map((section) => ({
+        id: section.id ?? null,
+        kind: section.kind,
+        markdown: section.markdown,
+        url: section.url,
+        caption: section.caption,
+        title: section.title,
+        questions: section.questions.map((question) => ({
+          q: question.q,
+          options: question.options,
+          answer: question.answer,
+          explanation: question.explanation,
+        })),
+      })),
+    })),
+  })
+}
+
 // Payload para crear/actualizar: el kind viaja aparte en el update.
 function sectionPayload(section: DraftSection): SectionInput {
   switch (section.kind) {
@@ -337,6 +394,60 @@ export default function CourseEditor() {
   const [pending, setPending] = useState(false)
   const [uploadingKey, setUploadingKey] = useState<string | null>(null)
 
+  // Línea base del formulario: snapshot tras hidratar del servidor (o el
+  // estado vacío en curso nuevo). Guardar queda deshabilitado mientras el
+  // snapshot actual no difiera del baseline.
+  const [baseline, setBaseline] = useState<string | null>(() =>
+    isNew
+      ? snapshot({
+          title: '',
+          excerpt: '',
+          level: '',
+          duration: '',
+          coverImage: '',
+          visibility: 'PRIVATE',
+          statusField: 'DRAFT',
+          tags: [],
+          grants: [],
+          introContent: '',
+          topics: [],
+          removedSlugs: [],
+        })
+      : null,
+  )
+  const currentSnapshot = useMemo(
+    () =>
+      snapshot({
+        title,
+        excerpt,
+        level,
+        duration,
+        coverImage,
+        visibility,
+        statusField,
+        tags,
+        grants,
+        introContent,
+        topics,
+        removedSlugs,
+      }),
+    [
+      title,
+      excerpt,
+      level,
+      duration,
+      coverImage,
+      visibility,
+      statusField,
+      tags,
+      grants,
+      introContent,
+      topics,
+      removedSlugs,
+    ],
+  )
+  const dirty = baseline !== null && currentSnapshot !== baseline
+
   const courseQuery = useQuery({
     queryKey: ['admin-course', slug],
     queryFn: () => getAdminCourse(slug as string),
@@ -348,6 +459,16 @@ export default function CourseEditor() {
     if (isNew || !courseQuery.data || hydratedSlug.current === slug) return
     hydratedSlug.current = slug ?? null
     const course = courseQuery.data.course
+    const draftTopics = course.topics.map((topic) => ({
+      key: `db-${topic.id}`,
+      id: topic.id,
+      title: topic.title,
+      slug: topic.slug,
+      excerpt: topic.excerpt ?? '',
+      content: topic.content_md,
+      sections: topic.sections.map(toDraftSection),
+      removedSections: [] as number[],
+    }))
     setTitle(course.title)
     setExcerpt(course.excerpt ?? '')
     setLevel(course.level ?? '')
@@ -360,21 +481,51 @@ export default function CourseEditor() {
     setGrants(course.grants ?? [])
     setGrantPick('')
     setIntroContent(course.content_md)
-    setTopics(
-      course.topics.map((topic) => ({
-        key: `db-${topic.id}`,
-        id: topic.id,
-        title: topic.title,
-        slug: topic.slug,
-        excerpt: topic.excerpt ?? '',
-        content: topic.content_md,
-        sections: topic.sections.map(toDraftSection),
-        removedSections: [],
-      })),
-    )
+    setTopics(draftTopics)
     setRemovedSlugs([])
-    setActiveDoc(INTRO_KEY)
+    // Preserva la pestaña activa si el tema sigue existiendo (re-hidratación
+    // tras Guardar); si no, vuelve a la intro.
+    setActiveDoc((current) =>
+      current === INTRO_KEY || draftTopics.some((topic) => topic.key === current)
+        ? current
+        : INTRO_KEY,
+    )
+    setBaseline(
+      snapshot({
+        title: course.title,
+        excerpt: course.excerpt ?? '',
+        level: course.level ?? '',
+        duration: course.duration ?? '',
+        coverImage: course.cover_image ?? '',
+        visibility: course.visibility,
+        statusField: course.status,
+        tags: course.tags,
+        grants: course.grants ?? [],
+        introContent: course.content_md,
+        topics: draftTopics,
+        removedSlugs: [],
+      }),
+    )
   }, [isNew, courseQuery.data, slug])
+
+  // Aviso de cambios sin guardar: cierre de pestaña/recarga (beforeunload)
+  // y navegación interna del router (useBlocker). Las salidas intencionales
+  // (Guardar, Eliminar, Cancelar confirmado) levantan el bypass.
+  const bypassBlockRef = useRef(false)
+
+  useEffect(() => {
+    if (!dirty) return
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [dirty])
+
+  useBlocker(() => {
+    if (bypassBlockRef.current) return false
+    return dirty && !window.confirm('Tienes cambios sin guardar. ¿Salir de todos modos?')
+  })
 
   const tagsQuery = useQuery({
     queryKey: ['admin-tags'],
@@ -1026,6 +1177,7 @@ export default function CourseEditor() {
         }
         setFormOk(createdMsg)
         await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+        bypassBlockRef.current = true
         navigate(`/admin/cursos/${createdSlug}`, { replace: true })
         return
       }
@@ -1057,6 +1209,11 @@ export default function CourseEditor() {
         setStatus(statusField)
       }
       await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+      // Re-hidrata desde el servidor para que el baseline del dirty tracking
+      // refleje lo recién guardado (y el botón Guardar se deshabilite).
+      // hydratedSlug se limpia ANTES del invalidate: el refetch llega con
+      // datos frescos y el efecto de hidratación vuelve a correr.
+      hydratedSlug.current = null
       await queryClient.invalidateQueries({ queryKey: ['admin-course', targetSlug] })
       setRemovedSlugs([])
       setFormOk(`Guardado.${transitionMsg}`)
@@ -1075,11 +1232,18 @@ export default function CourseEditor() {
     try {
       await deleteCourse(slug)
       await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
+      bypassBlockRef.current = true
       navigate('/admin/cursos', { replace: true })
     } catch (error) {
       fail(error)
       setPending(false)
     }
+  }
+
+  function handleCancel() {
+    if (dirty && !window.confirm('Tienes cambios sin guardar. ¿Salir de todos modos?')) return
+    bypassBlockRef.current = true
+    navigate('/admin/cursos')
   }
 
   if (!isNew && courseQuery.isPending) {
@@ -1197,18 +1361,18 @@ export default function CourseEditor() {
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="editor-cover">
-            Portada (URL)
-          </label>
-          <input
-            id="editor-cover"
-            className={styles.input}
-            value={coverImage}
-            onChange={(event) => setCoverImage(event.target.value)}
-            placeholder="https://…"
-          />
+          <span className={styles.label}>Portada</span>
+          {coverImage ? (
+            <p className={styles.status}>
+              <img
+                className={styles.sectionImage}
+                src={coverImage}
+                alt="Portada del curso"
+              />
+            </p>
+          ) : null}
           <label className={styles.uploadLabel}>
-            o sube una imagen
+            {coverImage ? 'Reemplazar portada' : 'Sube una imagen'}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -1535,22 +1699,9 @@ export default function CourseEditor() {
                   {section.kind === 'IMAGE' ? (
                     <>
                       <div className={styles.field}>
-                        <label className={styles.label} htmlFor={`sec-url-${section.key}`}>
-                          Imagen
-                        </label>
-                        <input
-                          id={`sec-url-${section.key}`}
-                          className={styles.input}
-                          value={section.url}
-                          onChange={(event) =>
-                            patchSection(activeTopic.key, section.key, {
-                              url: event.target.value,
-                            })
-                          }
-                          placeholder="/api/files/…"
-                        />
+                        <span className={styles.label}>Imagen</span>
                         <label className={styles.uploadLabel}>
-                          o sube una imagen
+                          {section.url ? 'Reemplazar imagen' : 'Sube una imagen'}
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -1897,8 +2048,11 @@ export default function CourseEditor() {
       ) : null}
 
       <div className={styles.actions}>
-        <Button variant="primary" onClick={handleSave} disabled={pending}>
+        <Button variant="primary" onClick={handleSave} disabled={pending || !dirty}>
           {pending ? 'Guardando…' : 'Guardar'}
+        </Button>
+        <Button variant="secondary" onClick={handleCancel} disabled={pending}>
+          Cancelar
         </Button>
         {!isNew && (
           <Button variant="secondary" onClick={handleDelete} disabled={pending}>

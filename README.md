@@ -87,21 +87,25 @@ src/
   │   │                     y secciones en orden (texto, imagen, video,
   │   │                     PDF inline, quiz) o legacy (visor / artículo)
 │   ├── Login/            login real contra /api/auth/login
-│   ├── Profile/          /perfil bajo RequireAuth (nombre + avatar URL)
+│   ├── ChangePassword/   /cambiar-password (cambio forzado en 1er login)
+│   ├── Profile/          /perfil bajo RequireAuth (nombre + avatar URL,
+│   │                     cambio voluntario de contraseña)
 │   ├── Admin/            /admin bajo RequireAdmin (conectado al back:
-│   │                     crear/editar/publicar/archivar, temas, imágenes,
-│   │                     usuarios e invitaciones)
+  │   │                     crear/editar/publicar/archivar, temas, archivos,
+  │   │                     usuarios con alta y reset de clave, planes)
   │   │                     Dashboard, CourseList, CourseEditor (secciones
   │   │                     por tema, visibilidad + pases, Guardar unificado),
-  │   │                     Files y Users privados
+  │   │                     Files (gestor /admin/archivos: listado y borrado
+  │   │                     de huérfanos) y Users
 │   └── NotFound/         página 404, sin componentes privados
 │
 ├── lib/                  cliente API y lógica compartida
-│   ├── api.ts            fetch tipado con cookies y ApiError
-│   ├── auth.ts           login/sesión/logout + useSession
+│   ├── api.ts            fetch tipado con cookies, ApiError y refresh
+│   │                     automático en 401 (single-flight)
+│   ├── auth.ts           login/sesión/logout + useSession + changePassword
 │   ├── coursesApi.ts     tipos y fetchers de cursos, temas y vecinos
 │   └── adminApi.ts       fetchers admin (cursos, temas, archivos,
-│                         usuarios, invitaciones) + subida de PDF/imagen
+│                         usuarios, planes, ingresos) + subida de PDF/imagen
 │
 └── content/              datos estáticos en código (portfolio, sitio, planes)
     ├── portfolio.ts      perfil, stack, experiencia, proyectos, contacto

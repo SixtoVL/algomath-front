@@ -20,7 +20,7 @@
   padding: 0;
 }
 
-.inviteForm {
+.createUserForm {
   display: grid;
   gap: var(--space-4);
   align-content: start;
@@ -67,4 +67,67 @@
   color: var(--color-accent);
   background: var(--color-accent-subtle);
   border: 1px solid var(--color-accent-border);
+}
+
+.tempBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--font-size-sm);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-lg);
+}
+
+.tempBanner p {
+  margin: 0;
+}
+
+.tempPassword {
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.tempHint {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+}
+
+.planSelect {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    border-color var(--transition),
+    color var(--transition),
+    background var(--transition);
+}
+
+.planSelect:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+
+.planSelectActive {
+  color: var(--color-info);
+  background: var(--color-info-bg);
+  border-color: var(--color-info-border);
+}
+
+.planSelectActive:hover {
+  color: var(--color-text);
+  background: var(--color-accent-subtle);
 }

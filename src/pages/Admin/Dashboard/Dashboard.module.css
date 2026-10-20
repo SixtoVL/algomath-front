@@ -24,9 +24,14 @@
 
 .card:hover {
   transform: translateY(-2px);
-  border-color: var(--color-accent-border);
   box-shadow: var(--shadow-md);
 }
+
+.card_accent { border-top: 3px solid var(--color-accent); }
+.card_success { border-top: 3px solid var(--color-success); }
+.card_warning { border-top: 3px solid var(--color-warning); }
+.card_danger { border-top: 3px solid var(--color-danger); }
+.card:hover { border-color: var(--color-accent-border); }
 
 .cardLink {
   display: grid;
@@ -48,8 +53,157 @@
   color: var(--color-text-muted);
 }
 
+.revenueSection {
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.revenueHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.revenueTitle {
+  font-size: var(--font-size-lg);
+}
+
+.toggles {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.toggleGroup {
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.toggleBtn {
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: none;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.toggleBtn:hover {
+  background: var(--color-accent-subtle);
+}
+
+.toggleActive {
+  color: var(--color-text-inverse);
+  background: var(--color-accent);
+}
+
+.revenueBody {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.revenueTotal {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.revenueAmount {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  color: var(--color-success);
+}
+
+.revenueSub {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 6rem;
+}
+
+.chartCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+}
+
+.chartBar {
+  width: 100%;
+  min-height: 2px;
+  background: var(--gradient-accent);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  transition: height var(--transition);
+  margin-top: auto;
+}
+
+.chartLabel {
+  margin-top: var(--space-1);
+  font-size: 0.6rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.planBreakdown {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+  padding-left: 0;
+}
+
+.planItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.planName {
+  font-weight: 600;
+  min-width: 5rem;
+}
+
+.planCount {
+  color: var(--color-text-muted);
+  flex: 1;
+}
+
+.planAmount {
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--color-success);
+}
+
 @media (min-width: 48rem) {
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .revenueBody {
+    grid-template-columns: 1fr 2fr;
+    align-items: end;
   }
 }
