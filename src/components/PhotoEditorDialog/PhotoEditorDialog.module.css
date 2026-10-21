@@ -61,12 +61,15 @@
 .stage {
   position: relative;
   width: min(18rem, 70vw);
-  aspect-ratio: 1;
   overflow: hidden;
   background: var(--color-bg);
   border-radius: var(--radius-md);
   touch-action: none;
   user-select: none;
+}
+
+.stageWide {
+  width: min(20rem, 78vw);
 }
 
 .stageReady {
@@ -90,10 +93,17 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  border-radius: 50%;
   box-shadow:
     0 0 0 2px rgb(255 255 255 / 0.85),
     0 0 0 9999px rgb(10 20 40 / 0.55);
+}
+
+.maskCircle {
+  border-radius: 50%;
+}
+
+.maskRect {
+  border-radius: var(--radius-md);
 }
 
 .controls {

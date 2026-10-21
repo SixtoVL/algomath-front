@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import styles from './CardMenu.module.css'
 
 export interface CardMenuItem {
@@ -20,6 +20,22 @@ export default function CardMenu({ label, items, onSelect, triggerLabel, trigger
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const trigger = triggerRef.current
+    const menu = menuRef.current
+    if (!trigger || !menu) return
+    const rect = trigger.getBoundingClientRect()
+    const height = menu.offsetHeight
+    const gap = 8
+    const below = window.innerHeight - rect.bottom - gap
+    const above = rect.top - gap
+    const flip = below < height && above > below
+    menu.classList.toggle(styles.up, flip)
+    menu.style.maxHeight = `${Math.max(96, flip ? above : below)}px`
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -40,7 +56,7 @@ export default function CardMenu({ label, items, onSelect, triggerLabel, trigger
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [open ])
+  }, [open])
 
   function handleSelect(id: string) {
     setOpen(false)
@@ -63,7 +79,12 @@ export default function CardMenu({ label, items, onSelect, triggerLabel, trigger
         {triggerLabel ?? '⋯'}
       </button>
       {open ? (
-        <div className={styles.menu} role="menu" aria-label={label}>
+        <div
+          ref={menuRef}
+          className={styles.menu}
+          role="menu"
+          aria-label={label}
+        >
           {items.map((item) => (
             <button
               key={item.id}

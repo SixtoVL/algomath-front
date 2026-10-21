@@ -160,7 +160,7 @@ export function createCourse(input: CourseInput): Promise<{ course: { id: number
 
 export function updateCourse(
   slug: string,
-  input: Partial<CourseInput>,
+  input: Partial<Omit<CourseInput, 'cover_image'>> & { cover_image?: string | null },
 ): Promise<{ ok: boolean }> {
   return api.patch(`/api/courses/${encodeURIComponent(slug)}`, input)
 }

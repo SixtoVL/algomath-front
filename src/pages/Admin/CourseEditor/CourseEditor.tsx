@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
 import { useNavigate, useParams, useBlocker } from 'react-router'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import Button from '@/components/Button/Button'
 import CardMenu from '@/components/CardMenu/CardMenu'
+import PhotoEditorDialog from '@/components/PhotoEditorDialog/PhotoEditorDialog'
 import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import { ApiError } from '@/lib/api'
 import { toYouTubeEmbed } from '@/lib/video'
@@ -363,6 +365,12 @@ function sectionPayload(section: DraftSection): SectionInput {
   }
 }
 
+// Destino de una imagen elegida en el editor: la portada del curso o una
+// sección IMAGE concreta (el recorte se aplica al destino elegido).
+type ImageTarget =
+  | { kind: 'cover' }
+  | { kind: 'section'; topicKey: string; sectionKey: string }
+
 export default function CourseEditor() {
   const { slug } = useParams()
   const navigate = useNavigate()
@@ -392,7 +400,72 @@ export default function CourseEditor() {
   const [formError, setFormError] = useState<string | null>(null)
   const [formOk, setFormOk] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+
+  useEffect(() => {
+    if (!formOk) return
+    const timer = window.setTimeout(() => setFormOk(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [formOk])
   const [uploadingKey, setUploadingKey] = useState<string | null>(null)
+
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const imageTargetRef = useRef<ImageTarget | null>(null)
+  const [imagePick, setImagePick] = useState<{
+    target: ImageTarget
+    file: File
+    previewUrl: string
+  } | null>(null)
+
+  function closeImagePick() {
+    if (imagePick) {
+      URL.revokeObjectURL(imagePick.previewUrl)
+    }
+    setImagePick(null)
+  }
+
+  function pickImage(target: ImageTarget) {
+    imageTargetRef.current = target
+    imageInputRef.current?.click()
+  }
+
+  function handleImageFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null
+    event.target.value = ''
+    const target = imageTargetRef.current
+    imageTargetRef.current = null
+    if (!file || !target) return
+    setFormError(null)
+    if (file.type === 'image/svg+xml') {
+      void uploadImageDirect(target, file)
+      return
+    }
+    closeImagePick()
+    setImagePick({ target, file, previewUrl: URL.createObjectURL(file) })
+  }
+
+  async function uploadImageDirect(target: ImageTarget, file: File) {
+    try {
+      if (target.kind === 'cover') {
+        const uploaded = await uploadImageFile(file)
+        setCoverImage(uploaded.url)
+      } else {
+        await uploadSectionImage(target.topicKey, target.sectionKey, file)
+      }
+    } catch {
+      setFormError('No se pudo subir la imagen.')
+    }
+  }
+
+  async function handleImageCropped(file: File) {
+    if (!imagePick) return
+    const target = imagePick.target
+    if (target.kind === 'cover') {
+      const uploaded = await uploadImageFile(file)
+      setCoverImage(uploaded.url)
+      return
+    }
+    await uploadSectionImage(target.topicKey, target.sectionKey, file)
+  }
 
   // Línea base del formulario: snapshot tras hidratar del servidor (o el
   // estado vacío en curso nuevo). Guardar queda deshabilitado mientras el
@@ -953,21 +1026,27 @@ export default function CourseEditor() {
     )
   }
 
-  async function uploadSectionFile(
-    topicKey: string,
-    sectionKey: string,
-    file: File | undefined,
-    kind: 'image' | 'pdf',
-  ) {
+  async function uploadSectionImage(topicKey: string, sectionKey: string, file: File) {
+    const uploadKey = `${topicKey}:${sectionKey}`
+    setUploadingKey(uploadKey)
+    try {
+      const uploaded = await uploadImageFile(file)
+      patchSection(topicKey, sectionKey, { url: uploaded.url })
+    } finally {
+      setUploadingKey((current) => (current === uploadKey ? null : current))
+    }
+  }
+
+  async function uploadSectionPdf(topicKey: string, sectionKey: string, file: File | undefined) {
     if (!file) return
     const uploadKey = `${topicKey}:${sectionKey}`
     setUploadingKey(uploadKey)
     setFormError(null)
     try {
-      const uploaded = kind === 'image' ? await uploadImageFile(file) : await uploadPdfFile(file)
+      const uploaded = await uploadPdfFile(file)
       patchSection(topicKey, sectionKey, { url: uploaded.url })
     } catch {
-      setFormError(kind === 'image' ? 'No se pudo subir la imagen.' : 'No se pudo subir el PDF.')
+      setFormError('No se pudo subir el PDF.')
     } finally {
       setUploadingKey((current) => (current === uploadKey ? null : current))
     }
@@ -1185,7 +1264,7 @@ export default function CourseEditor() {
       for (const removed of removedSlugs) {
         await deleteTopic(targetSlug, removed).catch(() => undefined)
       }
-      await updateCourse(targetSlug, input)
+      await updateCourse(targetSlug, { ...input, cover_image: coverImage.trim() || null })
       await persistTopics(targetSlug, topics)
       await persistGrants(targetSlug, courseQuery.data?.course.grants ?? [])
       let transitionMsg = ''
@@ -1270,16 +1349,6 @@ export default function CourseEditor() {
           {isNew ? 'Borrador' : STATUS_LABELS[status]}
         </StatusBadge>
       </p>
-      {formError ? (
-        <p className={styles.formError} role="alert">
-          {formError}
-        </p>
-      ) : null}
-      {formOk ? (
-        <p className={styles.formOk} role="status">
-          {formOk}
-        </p>
-      ) : null}
 
       <h2 className={styles.zoneTitle}>Datos del curso</h2>
       <div className={styles.grid}>
@@ -1359,38 +1428,32 @@ export default function CourseEditor() {
             placeholder="6 h"
           />
         </div>
+      </div>
 
-        <div className={styles.field}>
-          <span className={styles.label}>Portada</span>
-          {coverImage ? (
-            <p className={styles.status}>
-              <img
-                className={styles.sectionImage}
-                src={coverImage}
-                alt="Portada del curso"
-              />
-            </p>
-          ) : null}
-          <label className={styles.uploadLabel}>
-            {coverImage ? 'Reemplazar portada' : 'Sube una imagen'}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              className={styles.uploadInput}
-              onChange={async (event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (!file) return
-                setFormError(null)
-                try {
-                  const uploaded = await uploadImageFile(file)
-                  setCoverImage(uploaded.url)
-                } catch {
-                  setFormError('No se pudo subir la imagen.')
-                }
-              }}
+      <div className={styles.field}>
+        <span className={styles.label}>Portada</span>
+        {coverImage ? (
+          <p className={styles.status}>
+            <img
+              className={`${styles.sectionImage} ${styles.coverImage}`}
+              src={coverImage}
+              alt="Portada del curso"
             />
-          </label>
+          </p>
+        ) : null}
+        <div className={styles.uploadRow}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => pickImage({ kind: 'cover' })}
+          >
+            {coverImage ? 'Cambiar portada' : 'Subir portada'}
+          </Button>
+          {coverImage ? (
+            <Button variant="secondary" size="sm" onClick={() => setCoverImage('')}>
+              Quitar portada
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -1700,20 +1763,26 @@ export default function CourseEditor() {
                     <>
                       <div className={styles.field}>
                         <span className={styles.label}>Imagen</span>
-                        <label className={styles.uploadLabel}>
-                          {section.url ? 'Reemplazar imagen' : 'Sube una imagen'}
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                            className={styles.uploadInput}
+                        <div className={styles.uploadRow}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             disabled={uploadingKey === `${activeTopic.key}:${section.key}`}
-                            onChange={(event) => {
-                              const file = event.target.files?.[0]
-                              event.target.value = ''
-                              void uploadSectionFile(activeTopic.key, section.key, file, 'image')
-                            }}
-                          />
-                        </label>
+                            onClick={() =>
+                              pickImage({
+                                kind: 'section',
+                                topicKey: activeTopic.key,
+                                sectionKey: section.key,
+                              })
+                            }
+                          >
+                            {uploadingKey === `${activeTopic.key}:${section.key}`
+                              ? 'Subiendo…'
+                              : section.url
+                                ? 'Cambiar imagen'
+                                : 'Subir imagen'}
+                          </Button>
+                        </div>
                       </div>
                       {section.url ? (
                         <img
@@ -1788,17 +1857,17 @@ export default function CourseEditor() {
                             </a>
                           </p>
                         ) : null}
-                        <label className={styles.uploadLabel}>
-                          {section.url ? 'o reemplázalo' : 'sube un PDF'}
+                        <label className={styles.uploadButton}>
+                          {section.url ? 'Reemplazar PDF' : 'Subir PDF'}
                           <input
                             type="file"
                             accept="application/pdf"
-                            className={styles.uploadInput}
+                            className={styles.hiddenInput}
                             disabled={uploadingKey === `${activeTopic.key}:${section.key}`}
                             onChange={(event) => {
                               const file = event.target.files?.[0]
                               event.target.value = ''
-                              void uploadSectionFile(activeTopic.key, section.key, file, 'pdf')
+                              void uploadSectionPdf(activeTopic.key, section.key, file)
                             }}
                           />
                         </label>
@@ -2059,6 +2128,48 @@ export default function CourseEditor() {
             Eliminar curso
           </Button>
         )}
+      </div>
+
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className={styles.hiddenInput}
+        onChange={handleImageFileChange}
+      />
+
+      <PhotoEditorDialog
+        open={imagePick !== null}
+        previewUrl={imagePick?.previewUrl ?? null}
+        mimeType={imagePick?.file.type ?? null}
+        onClose={closeImagePick}
+        onCropped={handleImageCropped}
+        aspect={16 / 9}
+        outputWidth={1280}
+        title={imagePick?.target.kind === 'cover' ? 'Editar portada' : 'Editar imagen'}
+        saveLabel={imagePick?.target.kind === 'cover' ? 'Guardar portada' : 'Guardar imagen'}
+        fileBaseName={imagePick?.target.kind === 'cover' ? 'portada' : 'imagen'}
+      />
+
+      <div className={styles.noticeStack}>
+        {formError ? (
+          <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+            <span>{formError}</span>
+            <button
+              type="button"
+              className={styles.noticeClose}
+              aria-label="Cerrar aviso"
+              onClick={() => setFormError(null)}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
+        {formOk ? (
+          <div className={`${styles.notice} ${styles.noticeOk}`} role="status">
+            <span>{formOk}</span>
+          </div>
+        ) : null}
       </div>
     </div>
   )

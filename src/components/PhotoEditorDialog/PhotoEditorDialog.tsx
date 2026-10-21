@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, PointerEvent as ReactPointerEvent } from 'react'
 import Button from '@/components/Button/Button'
 import { ApiError } from '@/lib/api'
-import { uploadAvatar } from '@/lib/auth'
 import styles from './PhotoEditorDialog.module.css'
 
-const CROP_SIZE = 512
 const CROP_MAX_BYTES = 1_800_000
 const ZOOM_MIN = 1
 const ZOOM_MAX = 3
@@ -14,35 +12,39 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
 }
 
-async function cropAvatarBlob(
+async function cropBlob(
   img: HTMLImageElement,
   sx: number,
   sy: number,
-  side: number,
+  sw: number,
+  sh: number,
+  outWidth: number,
+  outHeight: number,
   preserveAlpha: boolean,
+  baseName: string,
 ): Promise<{ blob: Blob; name: string }> {
   const canvas = document.createElement('canvas')
-  canvas.width = CROP_SIZE
-  canvas.height = CROP_SIZE
+  canvas.width = outWidth
+  canvas.height = outHeight
   const ctx = canvas.getContext('2d')
   if (!ctx) {
     throw new Error('No se pudo procesar la imagen.')
   }
-  ctx.drawImage(img, sx, sy, side, side, 0, 0, CROP_SIZE, CROP_SIZE)
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outWidth, outHeight)
   if (preserveAlpha) {
     const png = await canvasToBlob(canvas, 'image/png')
     if (png && png.size <= CROP_MAX_BYTES) {
-      return { blob: png, name: 'avatar.png' }
+      return { blob: png, name: `${baseName}.png` }
     }
   }
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, CROP_SIZE, CROP_SIZE)
-  ctx.drawImage(img, sx, sy, side, side, 0, 0, CROP_SIZE, CROP_SIZE)
+  ctx.fillRect(0, 0, outWidth, outHeight)
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outWidth, outHeight)
   const jpeg = await canvasToBlob(canvas, 'image/jpeg', 0.85)
   if (!jpeg) {
     throw new Error('No se pudo procesar la imagen.')
   }
-  return { blob: jpeg, name: 'avatar.jpg' }
+  return { blob: jpeg, name: `${baseName}.jpg` }
 }
 
 function clampOffsetToStage(
@@ -55,10 +57,11 @@ function clampOffsetToStage(
   if (!stage || !img || !img.naturalWidth) {
     return { x, y }
   }
-  const vp = stage.clientWidth
-  const cover = Math.max(vp / img.naturalWidth, vp / img.naturalHeight)
-  const maxX = Math.max(0, (img.naturalWidth * cover * scale - vp) / 2)
-  const maxY = Math.max(0, (img.naturalHeight * cover * scale - vp) / 2)
+  const vpW = stage.clientWidth
+  const vpH = stage.clientHeight
+  const cover = Math.max(vpW / img.naturalWidth, vpH / img.naturalHeight)
+  const maxX = Math.max(0, (img.naturalWidth * cover * scale - vpW) / 2)
+  const maxY = Math.max(0, (img.naturalHeight * cover * scale - vpH) / 2)
   return {
     x: Math.min(maxX, Math.max(-maxX, x)),
     y: Math.min(maxY, Math.max(-maxY, y)),
@@ -74,7 +77,12 @@ interface PhotoEditorDialogProps {
   previewUrl: string | null
   mimeType: string | null
   onClose: () => void
-  onUploaded: () => void | Promise<void>
+  onCropped: (file: File) => Promise<void>
+  aspect?: number
+  outputWidth?: number
+  title?: string
+  saveLabel?: string
+  fileBaseName?: string
 }
 
 export default function PhotoEditorDialog({
@@ -82,7 +90,12 @@ export default function PhotoEditorDialog({
   previewUrl,
   mimeType,
   onClose,
-  onUploaded,
+  onCropped,
+  aspect = 1,
+  outputWidth = 512,
+  title = 'Editar foto',
+  saveLabel = 'Guardar foto',
+  fileBaseName = 'avatar',
 }: PhotoEditorDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -277,27 +290,39 @@ export default function PhotoEditorDialog({
       if (!img || !stage || !img.naturalWidth) {
         throw new Error('No se pudo procesar la imagen.')
       }
-      const vp = stage.clientWidth
-      const cover = Math.max(vp / img.naturalWidth, vp / img.naturalHeight) * zoom
-      const side = vp / cover
+      const vpW = stage.clientWidth
+      const vpH = stage.clientHeight
+      const cover = Math.max(vpW / img.naturalWidth, vpH / img.naturalHeight) * zoom
+      const sw = vpW / cover
+      const sh = vpH / cover
       const sx = Math.max(
         0,
-        Math.min(img.naturalWidth / 2 - offset.x / cover - side / 2, img.naturalWidth - side),
+        Math.min(img.naturalWidth / 2 - offset.x / cover - sw / 2, img.naturalWidth - sw),
       )
       const sy = Math.max(
         0,
-        Math.min(img.naturalHeight / 2 - offset.y / cover - side / 2, img.naturalHeight - side),
+        Math.min(img.naturalHeight / 2 - offset.y / cover - sh / 2, img.naturalHeight - sh),
       )
       const preserveAlpha = mimeType === 'image/png' || mimeType === 'image/webp'
-      const { blob, name } = await cropAvatarBlob(img, sx, sy, side, preserveAlpha)
-      await uploadAvatar(blob, name)
-      await onUploaded()
+      const outputHeight = Math.round(outputWidth / aspect)
+      const { blob, name } = await cropBlob(
+        img,
+        sx,
+        sy,
+        sw,
+        sh,
+        outputWidth,
+        outputHeight,
+        preserveAlpha,
+        fileBaseName,
+      )
+      await onCropped(new File([blob], name, { type: blob.type }))
       dialogRef.current?.close()
     } catch (err) {
       setError(
         err instanceof ApiError
           ? err.message
-          : 'No se pudo procesar o subir la foto. Inténtalo de nuevo.',
+          : 'No se pudo procesar o subir la imagen. Inténtalo de nuevo.',
       )
     } finally {
       setPending(false)
@@ -308,7 +333,7 @@ export default function PhotoEditorDialog({
     <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="photo-editor-title">
       <div className={styles.header}>
         <h2 id="photo-editor-title" className={styles.title}>
-          Editar foto
+          {title}
         </h2>
         <button
           className={styles.close}
@@ -335,7 +360,8 @@ export default function PhotoEditorDialog({
       <div className={styles.body}>
         <div
           ref={stageRef}
-          className={`${styles.stage} ${previewUrl ? styles.stageReady : ''}`}
+          className={`${styles.stage} ${aspect === 1 ? '' : styles.stageWide} ${previewUrl ? styles.stageReady : ''}`}
+          style={{ aspectRatio: String(aspect) }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -346,12 +372,15 @@ export default function PhotoEditorDialog({
               ref={imgRef}
               className={styles.stageImg}
               src={previewUrl}
-              alt="Vista previa de la foto"
+              alt="Vista previa de la imagen"
               draggable={false}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
             />
           ) : null}
-          <div className={styles.mask} aria-hidden="true" />
+          <div
+            className={`${styles.mask} ${aspect === 1 ? styles.maskCircle : styles.maskRect}`}
+            aria-hidden="true"
+          />
         </div>
 
         {error ? (
@@ -407,7 +436,7 @@ export default function PhotoEditorDialog({
           Cancelar
         </Button>
         <Button disabled={pending || !previewUrl} onClick={() => void handleSave()}>
-          {pending ? 'Subiendo…' : 'Guardar foto'}
+          {pending ? 'Subiendo…' : saveLabel}
         </Button>
       </div>
     </dialog>

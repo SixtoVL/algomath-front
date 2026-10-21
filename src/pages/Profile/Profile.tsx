@@ -2,10 +2,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import Collapsible from '@/components/Collapsible/Collapsible'
+import PhotoEditorDialog from '@/components/PhotoEditorDialog/PhotoEditorDialog'
 import { PLAN_LABELS } from '@/lib/adminApi'
 import { ApiError } from '@/lib/api'
-import { changePassword, updateProfile, useSession } from '@/lib/auth'
-import PhotoEditorDialog from './components/PhotoEditorDialog/PhotoEditorDialog'
+import { changePassword, updateProfile, uploadAvatar, useSession } from '@/lib/auth'
 import styles from './Profile.module.css'
 
 const AVATAR_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -119,6 +119,11 @@ export default function Profile() {
     setPhotoNotice('Foto actualizada.')
   }
 
+  async function handlePhotoCropped(file: File) {
+    await uploadAvatar(file, file.name)
+    await handlePhotoUploaded()
+  }
+
   async function handleAvatarRemove() {
     setPhotoError(null)
     setPhotoNotice(null)
@@ -221,7 +226,7 @@ export default function Profile() {
             previewUrl={photoPreview}
             mimeType={avatarFile?.type ?? null}
             onClose={closePhotoEditor}
-            onUploaded={handlePhotoUploaded}
+            onCropped={handlePhotoCropped}
           />
         </div>
 

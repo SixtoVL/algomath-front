@@ -58,7 +58,7 @@
   position: absolute;
   top: calc(100% + var(--space-1));
   right: 0;
-  z-index: 5;
+  z-index: 20;
   display: grid;
   min-width: 11rem;
   padding: var(--space-1);
@@ -66,6 +66,12 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
+  overflow-y: auto;
+}
+
+.up {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
 }
 
 .item {
