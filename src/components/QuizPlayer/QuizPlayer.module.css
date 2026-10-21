@@ -3,26 +3,89 @@
   gap: var(--space-4);
 }
 
-.list {
-  display: grid;
-  gap: var(--space-6);
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.progressRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.progressTrack {
+  flex: 1;
+  height: 0.4rem;
+  overflow: hidden;
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--gradient-accent);
+  border-radius: var(--radius-full);
+  transition: width var(--transition);
+}
+
+.progressLabel {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .item {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  background: var(--color-surface);
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
+}
+
+.carouselNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.dotDone {
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
+
+.dotOn {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .question {
-  font-weight: 700;
+  display: flex;
+  gap: var(--space-2);
   margin: 0;
+  font-weight: 700;
+}
+
+.questionNumber {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
 }
 
 .options {
@@ -31,13 +94,16 @@
 }
 
 .option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   text-align: left;
-  background: var(--color-bg);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: border-color var(--transition);
+  transition: border-color var(--transition), background-color var(--transition);
 }
 
 .option:hover:not(:disabled) {
@@ -48,60 +114,126 @@
   cursor: default;
 }
 
+.optionLetter {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.optionText {
+  flex: 1;
+}
+
+.optionMark {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
 .picked {
+  background: var(--color-accent-subtle);
+  border-color: var(--color-accent);
+}
+
+.picked .optionLetter {
+  color: var(--color-accent);
   border-color: var(--color-accent);
 }
 
 .correct {
-  border-color: var(--color-success, #22c55e);
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+
+.correct .optionLetter {
+  color: var(--color-success);
+  border-color: var(--color-success-border);
+}
+
+.correct .optionMark {
+  color: var(--color-success);
 }
 
 .wrong {
-  opacity: 0.7;
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
 }
 
-.check {
-  justify-self: start;
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-inverse);
-  background: var(--gradient-accent);
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  cursor: pointer;
+.wrong .optionLetter {
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
 }
 
-.check:disabled {
-  opacity: 0.5;
-  cursor: default;
+.wrong .optionMark {
+  color: var(--color-danger);
 }
 
 .result {
-  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
-  font-weight: 600;
 }
 
 .good {
-  color: var(--color-success, #22c55e);
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
 }
 
 .bad {
-  color: var(--color-danger, #ef4444);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
 }
 
-.score {
+.resultTitle {
+  margin: 0;
   font-weight: 700;
 }
 
-.retry {
+.explanation {
+  margin: 0;
+  font-weight: 400;
+  color: var(--color-text);
+}
+
+.resultScreen {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-8) var(--space-6);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.resultActions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.scoreBadge {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
   padding: var(--space-1) var(--space-3);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px solid var(--color-accent-border);
+  color: var(--color-text-inverse);
+  background: var(--gradient-accent);
   border-radius: var(--radius-full);
-  cursor: pointer;
+}
+
+.scoreText {
+  font-weight: 600;
 }

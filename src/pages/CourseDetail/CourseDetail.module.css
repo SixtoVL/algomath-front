@@ -237,6 +237,137 @@
   margin-top: var(--space-2);
 }
 
+.ringWrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  margin: 0 auto;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ringTrack {
+  stroke: var(--color-border);
+}
+
+.ringFill {
+  stroke: var(--color-accent);
+  transition: stroke-dasharray var(--transition);
+}
+
+.ringLabel {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.progressToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.progressCaption {
+  text-align: left;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  transition: color var(--transition);
+}
+
+.progressToggle:hover .progressCaption {
+  color: var(--color-text);
+}
+
+.progressChevron {
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  color: var(--color-text-muted);
+  transition: transform var(--transition);
+}
+
+.progressChevronOn {
+  transform: rotate(180deg);
+}
+
+.topicProgressList {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topicProgressItem {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.topicProgressLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.topicProgressLink:hover .topicProgressName {
+  color: var(--color-accent);
+}
+
+.topicProgressName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topicProgressBadge {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-success);
+}
+
+.topicProgressPct {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.barTrack {
+  height: 0.35rem;
+  overflow: hidden;
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.barFill {
+  height: 100%;
+  background: var(--gradient-accent);
+  border-radius: var(--radius-full);
+  transition: width var(--transition);
+}
+
 @media (min-width: 48rem) {
   .related {
     grid-template-columns: repeat(3, minmax(0, 1fr));

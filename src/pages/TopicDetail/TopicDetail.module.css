@@ -2,26 +2,13 @@
   display: grid;
   gap: var(--space-8);
   padding-bottom: var(--space-8);
-  width: min(110rem, calc(100vw - 4rem));
-  max-width: none;
-  margin-left: calc(50% - min(55rem, calc(50vw - 2rem)));
-}
-
-@media (max-width: 63.99rem) {
-  .page {
-    width: 100%;
-    margin-left: 0;
-  }
-}
-
-.status {
-  color: var(--color-text-muted);
 }
 
 .error {
   display: grid;
   gap: var(--space-2);
   justify-items: start;
+  width: 100%;
   padding: var(--space-8) var(--space-6);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -31,20 +18,6 @@
 .errorTitle {
   font-size: var(--font-size-lg);
   font-weight: 700;
-}
-
-.retryButton {
-  margin-top: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-inverse);
-  background: var(--gradient-accent);
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-block;
 }
 
 .breadcrumb {
@@ -76,24 +49,142 @@
 
 .layout {
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-4);
+}
+
+@media (min-width: 72rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    gap: var(--space-12);
+    align-items: start;
+  }
+}
+
+.toc {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  scrollbar-width: thin;
+}
+
+.tocTitle,
+.tocCount {
+  display: none;
+}
+
+.tocList {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tocItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  transition: color var(--transition), border-color var(--transition),
+    background-color var(--transition);
+}
+
+.tocItem:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent-border);
+}
+
+.tocItemOn {
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  border-color: var(--color-accent-border);
+}
+
+.tocNumber {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--color-accent);
+}
+
+.tocLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tocCheck {
+  color: var(--color-success);
+  font-weight: 700;
+}
+
+@media (min-width: 72rem) {
+  .toc {
+    position: sticky;
+    top: 5rem;
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    align-self: start;
+    overflow: visible;
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .tocTitle {
+    display: block;
+    margin: 0;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .tocCount {
+    display: block;
+    margin: 0;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+
+  .tocList {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .tocItem {
+    display: flex;
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-md);
+  }
+
+  .tocItemOn {
+    background: var(--color-accent-subtle);
+  }
 }
 
 .main {
   display: grid;
   gap: var(--space-8);
   align-content: start;
-  justify-items: center;
   min-width: 0;
-  max-width: 44rem;
-  margin: 0 auto;
   width: 100%;
-}
-
-@media (min-width: 64rem) {
-  .main {
-    max-width: 70rem;
-  }
 }
 
 .header {
@@ -107,6 +198,24 @@
   font-size: var(--font-size-2xl);
   line-height: var(--leading-tight);
   letter-spacing: -0.02em;
+}
+
+.topicCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.topicCheck input,
+.sectionCheck input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
 }
 
 .lead {
@@ -138,48 +247,101 @@
   margin: 0;
 }
 
-/* Studio del PDF: papel centrado + rieles laterales reservados
-   para la futura cinta de herramientas (PDFV-01…04). */
-.pdfStudio {
+.sections {
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+}
+
+.sectionCard {
   display: grid;
   gap: var(--space-4);
   width: 100%;
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  scroll-margin-top: 5.5rem;
 }
 
-@media (min-width: 80rem) {
-  .pdfStudio {
-    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) minmax(0, 12rem);
-    align-items: start;
-  }
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.rail {
+.sectionNumber {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-accent);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-accent-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.sectionTitle {
   min-width: 0;
-  min-height: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 
-/* Secciones del tema (SEC): bloques en orden. */
-.sections {
+.sectionKind {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.sectionCheck {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.sectionBody {
   display: grid;
-  gap: var(--space-8);
-  width: 100%;
+  gap: var(--space-4);
 }
 
 .figure {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   justify-items: center;
-  margin: 0;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .media {
-  max-width: 100%;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
 }
 
 .figcaption {
+  width: 100%;
+  max-width: 40rem;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
   font-size: var(--font-size-sm);
+  font-style: italic;
   color: var(--color-text-muted);
   text-align: center;
 }
@@ -188,6 +350,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
+  overflow: hidden;
 }
 
 .videoWrap iframe {
@@ -196,5 +359,81 @@
   width: 100%;
   height: 100%;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
+}
+
+.videoFallback {
+  font-size: var(--font-size-sm);
+}
+
+.pdfWrap {
+  width: 100%;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  width: 100%;
+}
+
+.skel {
+  width: 100%;
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 25%,
+    var(--color-surface-raised) 37%,
+    var(--color-surface) 63%
+  );
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+.skelCrumb {
+  max-width: 20rem;
+  height: 0.9rem;
+}
+
+.skelTitle {
+  max-width: 24rem;
+  height: 2.4rem;
+}
+
+.skelLine {
+  max-width: 44rem;
+  height: 1rem;
+}
+
+.skelBlock {
+  max-width: 44rem;
+  height: 16rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
 }

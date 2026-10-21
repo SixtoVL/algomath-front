@@ -1,14 +1,22 @@
-import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import Button from '@/components/Button/Button'
 import CourseBody from '@/components/CourseBody/CourseBody'
 import PdfViewer from '@/components/PdfViewer/PdfViewer'
 import PrevNext from '@/components/PrevNext/PrevNext'
 import QuizPlayer from '@/components/QuizPlayer/QuizPlayer'
 import type { QuizPlayerQuestion } from '@/components/QuizPlayer/QuizPlayer'
 import { ApiError } from '@/lib/api'
+import { useSession } from '@/lib/auth'
 import { getTopic } from '@/lib/coursesApi'
 import type { ApiTopicSection } from '@/lib/coursesApi'
+import {
+  getCourseProgress,
+  setSectionCompleted,
+  setTopicCompleted,
+} from '@/lib/progressApi'
+import type { ApiCourseProgress, ApiTopicProgress } from '@/lib/progressApi'
 import { stripDuplicateHeading } from '@/lib/stripDuplicateHeading'
 import { toYouTubeEmbed } from '@/lib/video'
 import NotFound from '@/pages/NotFound/NotFound'
@@ -18,8 +26,14 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-// Legacy sin secciones: vacío si no hay PDF y el HTML no tiene texto real
-// (p. ej. el placeholder genera <h1></h1>). Sin píldoras HTML|PDF.
+const KIND_LABELS: Record<ApiTopicSection['kind'], string> = {
+  TEXT: 'Texto',
+  IMAGE: 'Imagen',
+  VIDEO: 'Video',
+  PDF: 'PDF',
+  QUIZ: 'Quiz',
+}
+
 function isBlankLegacy(contentHtml: string | undefined, hasPdf: boolean): boolean {
   if (hasPdf) return false
   if (!contentHtml) return true
@@ -30,8 +44,42 @@ function isBlankLegacy(contentHtml: string | undefined, hasPdf: boolean): boolea
   return text === ''
 }
 
-// Una sección = un div en orden. Si hay secciones mandan sobre el
-// contenido legacy; si no, se muestra el comportamiento anterior.
+function recomputeProgress(
+  previous: ApiCourseProgress,
+  topicSlug: string,
+  apply: (topic: ApiTopicProgress) => ApiTopicProgress,
+): ApiCourseProgress {
+  let totalUnits = 0
+  let completedUnits = 0
+  const topics = previous.topics.map((entry) => {
+    const next = entry.slug === topicSlug ? apply(entry) : entry
+    const units = next.totalSections === 0 ? 1 : next.totalSections
+    const done =
+      next.totalSections === 0
+        ? next.completed
+          ? 1
+          : 0
+        : next.completedSectionIds.length
+    totalUnits += units
+    completedUnits += done
+    return {
+      ...next,
+      completedSections: next.completedSectionIds.length,
+      completed:
+        next.totalSections === 0
+          ? next.completed
+          : next.completedSectionIds.length >= next.totalSections,
+      percent: Math.round((done / units) * 100),
+    }
+  })
+  return {
+    topics,
+    totalUnits,
+    completedUnits,
+    percent: totalUnits > 0 ? Math.round((completedUnits / totalUnits) * 100) : 0,
+  }
+}
+
 function TopicSection({ section }: { section: ApiTopicSection }) {
   const payload = section.payload as Record<string, unknown>
 
@@ -58,7 +106,7 @@ function TopicSection({ section }: { section: ApiTopicSection }) {
     const embed = url ? toYouTubeEmbed(url) : null
     if (!embed) {
       return url ? (
-        <p>
+        <p className={styles.videoFallback}>
           <a href={url} target="_blank" rel="noreferrer">
             Ver video
           </a>
@@ -81,12 +129,10 @@ function TopicSection({ section }: { section: ApiTopicSection }) {
   if (section.kind === 'PDF') {
     const url = asText(payload.url).trim()
     if (!url) return null
-    const title = asText(payload.title).trim()
+    const title = (section.title ?? '').trim()
     return (
-      <div className={styles.pdfStudio}>
-        <div className={styles.rail} aria-hidden="true" data-future="pdf-tools-left" />
+      <div className={styles.pdfWrap}>
         <PdfViewer key={url} url={url} title={title || 'Documento del tema'} />
-        <div className={styles.rail} aria-hidden="true" data-future="pdf-tools-right" />
       </div>
     )
   }
@@ -109,8 +155,27 @@ function TopicSection({ section }: { section: ApiTopicSection }) {
   return null
 }
 
+function TopicSkeleton() {
+  return (
+    <div className={styles.page}>
+      <div className={styles.skeleton} role="status">
+        <p className={styles.srOnly}>Cargando tema…</p>
+        <div className={`${styles.skel} ${styles.skelCrumb}`} />
+        <div className={`${styles.skel} ${styles.skelTitle}`} />
+        <div className={`${styles.skel} ${styles.skelLine}`} />
+        <div className={`${styles.skel} ${styles.skelLine}`} />
+        <div className={`${styles.skel} ${styles.skelBlock}`} />
+      </div>
+    </div>
+  )
+}
+
 export default function TopicDetail() {
   const { slug = '', topicSlug = '' } = useParams()
+  const queryClient = useQueryClient()
+  const session = useSession()
+  const loggedIn = Boolean(session.data?.user)
+  const [activeSectionId, setActiveSectionId] = useState<number | null>(null)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -122,12 +187,94 @@ export default function TopicDetail() {
     retry: false,
   })
 
-  if (topicQuery.isPending) {
-    return (
-      <p className={styles.status} role="status">
-        Cargando tema…
-      </p>
+  const progressQuery = useQuery({
+    queryKey: ['course-progress', slug],
+    queryFn: () => getCourseProgress(slug),
+    enabled: loggedIn && slug !== '',
+  })
+
+  const progressKey = ['course-progress', slug]
+
+  const sectionMutation = useMutation({
+    mutationFn: ({ sectionId, completed }: { sectionId: number; completed: boolean }) =>
+      setSectionCompleted(sectionId, completed),
+    onMutate: async ({ sectionId, completed }) => {
+      await queryClient.cancelQueries({ queryKey: progressKey })
+      const previous = queryClient.getQueryData<ApiCourseProgress>(progressKey)
+      if (previous) {
+        queryClient.setQueryData<ApiCourseProgress>(
+          progressKey,
+          recomputeProgress(previous, topicSlug, (topic) => ({
+            ...topic,
+            completedSectionIds: completed
+              ? [...topic.completedSectionIds, sectionId]
+              : topic.completedSectionIds.filter((id) => id !== sectionId),
+          })),
+        )
+      }
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData<ApiCourseProgress>(progressKey, context.previous)
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: progressKey })
+      void queryClient.invalidateQueries({ queryKey: ['progress-summary'] })
+    },
+  })
+
+  const topicMutation = useMutation({
+    mutationFn: ({ topicId, completed }: { topicId: number; completed: boolean }) =>
+      setTopicCompleted(topicId, completed),
+    onMutate: async ({ completed }) => {
+      await queryClient.cancelQueries({ queryKey: progressKey })
+      const previous = queryClient.getQueryData<ApiCourseProgress>(progressKey)
+      if (previous) {
+        queryClient.setQueryData<ApiCourseProgress>(
+          progressKey,
+          recomputeProgress(previous, topicSlug, (topic) => ({ ...topic, completed })),
+        )
+      }
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData<ApiCourseProgress>(progressKey, context.previous)
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: progressKey })
+      void queryClient.invalidateQueries({ queryKey: ['progress-summary'] })
+    },
+  })
+
+  const topicData = topicQuery.data
+  const sections = useMemo(() => topicData?.topic.sections ?? [], [topicData])
+
+  useEffect(() => {
+    if (sections.length === 0) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = Number(entry.target.id.replace('section-', ''))
+            if (Number.isInteger(id)) setActiveSectionId(id)
+          }
+        }
+      },
+      { rootMargin: '-20% 0px -60% 0px', threshold: 0 },
     )
+    for (const section of sections) {
+      const node = document.getElementById(`section-${section.id}`)
+      if (node) observer.observe(node)
+    }
+    return () => observer.disconnect()
+  }, [sections])
+
+  if (topicQuery.isPending) {
+    return <TopicSkeleton />
   }
 
   if (topicQuery.isError) {
@@ -141,13 +288,7 @@ export default function TopicDetail() {
           <p className={styles.lead}>
             Este contenido requiere una cuenta. Si ya tienes una, entra aquí.
           </p>
-          <Link
-            to="/login"
-            state={{ from: `/cursos/${slug}/${topicSlug}` }}
-            className={styles.retryButton}
-          >
-            Ir a login
-          </Link>
+          <Button to="/login">Ir a login</Button>
         </div>
       )
     }
@@ -162,20 +303,18 @@ export default function TopicDetail() {
     return (
       <div className={styles.error} role="alert">
         <p className={styles.errorTitle}>No se pudo cargar el tema</p>
-        <button
-          type="button"
-          className={styles.retryButton}
-          onClick={() => topicQuery.refetch()}
-        >
+        <Button variant="secondary" onClick={() => topicQuery.refetch()}>
           Reintentar
-        </button>
+        </Button>
       </div>
     )
   }
 
   const { course, topic, prev, next } = topicQuery.data
   const hasPdf = Boolean(topic.pdf_url)
-  const sections = topic.sections ?? []
+  const blank = isBlankLegacy(topic.content_html, hasPdf)
+  const topicProgress = progressQuery.data?.topics.find((entry) => entry.slug === topicSlug)
+  const completedIds = new Set(topicProgress?.completedSectionIds ?? [])
 
   return (
     <div className={styles.page}>
@@ -207,28 +346,69 @@ export default function TopicDetail() {
         <div className={styles.main}>
           <header className={styles.header}>
             <h1 className={styles.title}>{topic.title}</h1>
+            {loggedIn && topicProgress && sections.length === 0 && !blank ? (
+              <label className={styles.topicCheck}>
+                <input
+                  type="checkbox"
+                  checked={topicProgress.completed}
+                  onChange={(event) =>
+                    topicMutation.mutate({
+                      topicId: topicProgress.topicId,
+                      completed: event.target.checked,
+                    })
+                  }
+                />
+                Marcar tema como completado
+              </label>
+            ) : null}
           </header>
 
           {sections.length > 0 ? (
             <div className={styles.sections}>
-              {sections.map((section) => (
-                <TopicSection key={section.id} section={section} />
+              {sections.map((section, index) => (
+                <article
+                  key={section.id}
+                  id={`section-${section.id}`}
+                  className={styles.sectionCard}
+                >
+                  <header className={styles.sectionHead}>
+                    <span className={styles.sectionNumber}>
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    {section.title ? (
+                      <span className={styles.sectionTitle}>{section.title}</span>
+                    ) : null}
+                    <span className={styles.sectionKind}>{KIND_LABELS[section.kind]}</span>
+                    {loggedIn && topicProgress ? (
+                      <label className={styles.sectionCheck}>
+                        <input
+                          type="checkbox"
+                          checked={completedIds.has(section.id)}
+                          onChange={(event) =>
+                            sectionMutation.mutate({
+                              sectionId: section.id,
+                              completed: event.target.checked,
+                            })
+                          }
+                        />
+                        Completada
+                      </label>
+                    ) : null}
+                  </header>
+                  <div className={styles.sectionBody}>
+                    <TopicSection section={section} />
+                  </div>
+                </article>
               ))}
             </div>
-          ) : isBlankLegacy(topic.content_html, hasPdf) ? (
+          ) : blank ? (
             <div className={styles.empty} role="status">
               <p className={styles.emptyTitle}>Sin contenido</p>
               <p className={styles.emptyText}>No hay contenido en este momento.</p>
             </div>
           ) : hasPdf && topic.pdf_url ? (
-            <div className={styles.pdfStudio}>
-              <div className={styles.rail} aria-hidden="true" data-future="pdf-tools-left" />
-              <PdfViewer
-                key={topic.pdf_url}
-                url={topic.pdf_url}
-                title={topic.title}
-              />
-              <div className={styles.rail} aria-hidden="true" data-future="pdf-tools-right" />
+            <div className={styles.pdfWrap}>
+              <PdfViewer key={topic.pdf_url} url={topic.pdf_url} title={topic.title} />
             </div>
           ) : (
             <CourseBody html={stripDuplicateHeading(topic.content_html ?? '', topic.title)} />
@@ -236,6 +416,41 @@ export default function TopicDetail() {
 
           <PrevNext prev={prev} next={next} basePath={`/cursos/${course.slug}`} />
         </div>
+
+        {sections.length > 0 ? (
+          <nav className={styles.toc} aria-label="Secciones del tema">
+            <p className={styles.tocTitle}>En este tema</p>
+            {loggedIn && topicProgress ? (
+              <p className={styles.tocCount}>
+                {topicProgress.completedSections} de {topicProgress.totalSections} completadas
+              </p>
+            ) : null}
+            <ul className={styles.tocList}>
+              {sections.map((section, index) => (
+                <li key={section.id}>
+                  <a
+                    href={`#section-${section.id}`}
+                    className={`${styles.tocItem} ${
+                      activeSectionId === section.id ? styles.tocItemOn : ''
+                    }`}
+                  >
+                    <span className={styles.tocNumber}>
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span className={styles.tocLabel}>
+                      {section.title || KIND_LABELS[section.kind]}
+                    </span>
+                    {completedIds.has(section.id) ? (
+                      <span className={styles.tocCheck} aria-label="Completada">
+                        ✓
+                      </span>
+                    ) : null}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
       </div>
     </div>
   )

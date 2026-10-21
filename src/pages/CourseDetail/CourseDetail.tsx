@@ -7,8 +7,10 @@ import CourseCard from '@/components/CourseCard/CourseCard'
 import PrevNext from '@/components/PrevNext/PrevNext'
 import Section from '@/components/Section/Section'
 import { ApiError } from '@/lib/api'
+import { useSession } from '@/lib/auth'
 import { getCourse, getCourseNeighbors, getRelatedCourses } from '@/lib/coursesApi'
 import { ensureCourseNotebook, getCourseNotebook } from '@/lib/notebooks'
+import { getCourseProgress } from '@/lib/progressApi'
 import { portfolio } from '@/content/portfolio'
 import NotFound from '@/pages/NotFound/NotFound'
 import styles from './CourseDetail.module.css'
@@ -17,6 +19,9 @@ export default function CourseDetail() {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
   const [notebookVersion, setNotebookVersion] = useState(0)
+  const session = useSession()
+  const loggedIn = Boolean(session.data?.user)
+  const [progressOpen, setProgressOpen] = useState(false)
 
   void notebookVersion
 
@@ -28,6 +33,12 @@ export default function CourseDetail() {
     queryKey: ['course', slug],
     queryFn: () => getCourse(slug),
     retry: false,
+  })
+
+  const progressQuery = useQuery({
+    queryKey: ['course-progress', slug],
+    queryFn: () => getCourseProgress(slug),
+    enabled: loggedIn && slug !== '',
   })
 
   const neighborsQuery = useQuery({
@@ -183,6 +194,96 @@ export default function CourseDetail() {
         </div>
 
         <aside className={styles.aside} aria-label="Información del curso">
+          {loggedIn ? (
+            progressQuery.data ? (
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Tu progreso</h2>
+                <div className={styles.ringWrap}>
+                  <svg className={styles.ring} viewBox="0 0 36 36" aria-hidden="true">
+                    <circle
+                      className={styles.ringTrack}
+                      cx="18"
+                      cy="18"
+                      r="15.9155"
+                      fill="none"
+                      strokeWidth="3"
+                    />
+                    <circle
+                      className={styles.ringFill}
+                      cx="18"
+                      cy="18"
+                      r="15.9155"
+                      fill="none"
+                      strokeWidth="3"
+                      strokeDasharray={`${progressQuery.data.percent} ${
+                        100 - progressQuery.data.percent
+                      }`}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span className={styles.ringLabel}>{progressQuery.data.percent}%</span>
+                </div>
+                <button
+                  type="button"
+                  className={styles.progressToggle}
+                  aria-expanded={progressOpen}
+                  aria-controls="course-progress-topics"
+                  onClick={() => setProgressOpen((open) => !open)}
+                >
+                  <span className={styles.progressCaption}>
+                    {progressQuery.data.completedUnits} de{' '}
+                    {progressQuery.data.totalUnits} elementos
+                  </span>
+                  <span
+                    className={`${styles.progressChevron} ${
+                      progressOpen ? styles.progressChevronOn : ''
+                    }`}
+                    aria-hidden="true"
+                  >
+                    ⌄
+                  </span>
+                </button>
+                {progressOpen ? (
+                  <ul id="course-progress-topics" className={styles.topicProgressList}>
+                    {progressQuery.data.topics.map((topic) => (
+                      <li key={topic.topicId} className={styles.topicProgressItem}>
+                        <Link
+                          to={`/cursos/${slug}/${topic.slug}`}
+                          className={styles.topicProgressLink}
+                        >
+                          <span className={styles.topicProgressName}>{topic.title}</span>
+                          {topic.completed ? (
+                            <span className={styles.topicProgressBadge}>100%</span>
+                          ) : (
+                            <span className={styles.topicProgressPct}>{topic.percent}%</span>
+                          )}
+                        </Link>
+                        <div className={styles.barTrack}>
+                          <div
+                            className={styles.barFill}
+                            style={{ width: `${topic.percent}%` }}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : (
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Tu progreso</h2>
+                <p className={styles.role}>
+                  Inicia sesión para guardar tu avance en este curso.
+                </p>
+                <div className={styles.actions}>
+                  <Button to="/login" variant="secondary" size="sm">
+                    Iniciar sesión
+                  </Button>
+                </div>
+              </div>
+            )
+          ) : null}
+
           <div className={styles.card}>
             <h2 className={styles.cardTitle}>El curso incluye</h2>
             <dl className={styles.facts}>

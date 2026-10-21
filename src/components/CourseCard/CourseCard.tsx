@@ -4,6 +4,7 @@ import styles from './CourseCard.module.css'
 
 interface CourseCardProps {
   course: ApiCourseListItem
+  progressPercent?: number
 }
 
 function initial(title: string): string {
@@ -11,7 +12,7 @@ function initial(title: string): string {
   return letter || '?'
 }
 
-export default function CourseCard({ course }: CourseCardProps) {
+export default function CourseCard({ course, progressPercent }: CourseCardProps) {
   const topicsLabel =
     course.topics_count === 1 ? '1 tema' : `${course.topics_count} temas`
   const meta = [topicsLabel, course.duration].filter(Boolean).join(' · ')
@@ -43,6 +44,17 @@ export default function CourseCard({ course }: CourseCardProps) {
             <p className={styles.excerpt}>{course.excerpt}</p>
           ) : null}
           <p className={styles.meta}>{meta}</p>
+          {progressPercent !== undefined ? (
+            <div className={styles.progressRow}>
+              <div className={styles.progressTrack}>
+                <div
+                  className={styles.progressFill}
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <span className={styles.progressLabel}>{progressPercent}%</span>
+            </div>
+          ) : null}
           <p className={styles.more}>
             Leer curso <span aria-hidden="true">→</span>
           </p>

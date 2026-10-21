@@ -343,18 +343,20 @@ function snapshot(input: SnapshotInput): string {
 
 // Payload para crear/actualizar: el kind viaja aparte en el update.
 function sectionPayload(section: DraftSection): SectionInput {
+  const title = section.title.trim() || undefined
   switch (section.kind) {
     case 'TEXT':
-      return { kind: 'TEXT', markdown: section.markdown }
+      return { kind: 'TEXT', markdown: section.markdown, title }
     case 'IMAGE':
-      return { kind: 'IMAGE', url: section.url, caption: section.caption || undefined }
+      return { kind: 'IMAGE', url: section.url, caption: section.caption || undefined, title }
     case 'VIDEO':
-      return { kind: 'VIDEO', url: section.url }
+      return { kind: 'VIDEO', url: section.url, title }
     case 'PDF':
-      return { kind: 'PDF', url: section.url, title: section.title || undefined }
+      return { kind: 'PDF', url: section.url, title }
     case 'QUIZ':
       return {
         kind: 'QUIZ',
+        title,
         questions: section.questions.map((question) => ({
           q: question.q,
           options: question.options,
@@ -1112,7 +1114,10 @@ export default function CourseEditor() {
         } else {
           const { kind: _kind, ...patch } = sectionPayload(section)
           void _kind
-          await updateSectionApi(courseSlug, topicSlug, section.id, patch)
+          await updateSectionApi(courseSlug, topicSlug, section.id, {
+            ...patch,
+            title: section.title.trim() || null,
+          })
           order.push(section.id)
         }
       } catch (error) {
@@ -1698,7 +1703,11 @@ export default function CourseEditor() {
                     <span className={styles.topicNumber}>
                       {String(sectionIndex + 1).padStart(2, '0')}
                     </span>
-                    <span className={styles.sectionTitle}>{SECTION_LABELS[section.kind]}</span>
+                    <span className={styles.sectionTitle}>
+                      {section.title.trim()
+                        ? `${section.title.trim()} · ${SECTION_LABELS[section.kind]}`
+                        : SECTION_LABELS[section.kind]}
+                    </span>
                     <div className={styles.topicActions}>
                       <button
                         type="button"
@@ -1727,6 +1736,23 @@ export default function CourseEditor() {
                         ✕
                       </button>
                     </div>
+                  </div>
+
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor={`sec-title-${section.key}`}>
+                      Título de la sección (opcional)
+                    </label>
+                    <input
+                      id={`sec-title-${section.key}`}
+                      className={styles.input}
+                      value={section.title}
+                      onChange={(event) =>
+                        patchSection(activeTopic.key, section.key, {
+                          title: event.target.value,
+                        })
+                      }
+                      placeholder="Se verá en el índice del tema"
+                    />
                   </div>
 
                   {section.kind === 'TEXT' ? (
@@ -1832,22 +1858,6 @@ export default function CourseEditor() {
 
                   {section.kind === 'PDF' ? (
                     <>
-                      <div className={styles.field}>
-                        <label className={styles.label} htmlFor={`sec-title-${section.key}`}>
-                          Título (opcional)
-                        </label>
-                        <input
-                          id={`sec-title-${section.key}`}
-                          className={styles.input}
-                          value={section.title}
-                          onChange={(event) =>
-                            patchSection(activeTopic.key, section.key, {
-                              title: event.target.value,
-                            })
-                          }
-                          placeholder="Nombre del documento"
-                        />
-                      </div>
                       <div className={styles.field}>
                         <span className={styles.label}>Archivo PDF</span>
                         {section.url ? (

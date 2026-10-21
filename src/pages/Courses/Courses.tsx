@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useDeferredValue } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import CourseCard from '@/components/CourseCard/CourseCard'
+import { useSession } from '@/lib/auth'
 import { COURSES_PAGE_SIZE, getCourses, getTags } from '@/lib/coursesApi'
+import { getProgressSummary } from '@/lib/progressApi'
 import styles from './Courses.module.css'
 
 function parsePage(value: string | null): number {
@@ -15,6 +17,8 @@ export default function Courses() {
   const qParam = searchParams.get('q') ?? ''
   const tagParam = searchParams.get('tag') ?? ''
   const page = parsePage(searchParams.get('page'))
+  const session = useSession()
+  const loggedIn = Boolean(session.data?.user)
 
   // La URL es la fuente de verdad; se difiere solo la petición, no el input.
   const deferredQuery = useDeferredValue(qParam.trim())
@@ -24,6 +28,20 @@ export default function Courses() {
     queryFn: getTags,
     staleTime: 5 * 60 * 1000,
   })
+
+  const progressQuery = useQuery({
+    queryKey: ['progress-summary'],
+    queryFn: getProgressSummary,
+    enabled: loggedIn,
+  })
+
+  const progressBySlug = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const course of progressQuery.data?.courses ?? []) {
+      map.set(course.slug, course.percent)
+    }
+    return map
+  }, [progressQuery.data])
 
   const coursesQuery = useQuery({
     queryKey: ['courses', deferredQuery, tagParam, page],
@@ -154,7 +172,11 @@ export default function Courses() {
           {coursesQuery.data.courses.length > 0 ? (
             <ul className={styles.grid}>
               {coursesQuery.data.courses.map((course) => (
-                <CourseCard key={course.slug} course={course} />
+                <CourseCard
+                  key={course.slug}
+                  course={course}
+                  progressPercent={progressBySlug.get(course.slug)}
+                />
               ))}
             </ul>
           ) : (

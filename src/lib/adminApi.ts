@@ -65,11 +65,11 @@ export interface QuizQuestion {
 }
 
 export type SectionInput =
-  | { kind: 'TEXT'; markdown: string }
-  | { kind: 'IMAGE'; url: string; caption?: string }
-  | { kind: 'VIDEO'; url: string }
+  | { kind: 'TEXT'; markdown: string; title?: string }
+  | { kind: 'IMAGE'; url: string; caption?: string; title?: string }
+  | { kind: 'VIDEO'; url: string; title?: string }
   | { kind: 'PDF'; url: string; title?: string }
-  | { kind: 'QUIZ'; questions: QuizQuestion[] }
+  | { kind: 'QUIZ'; questions: QuizQuestion[]; title?: string }
 
 export interface SectionPatch {
   markdown?: string
