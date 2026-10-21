@@ -7,6 +7,7 @@ import AdminSkeleton from '@/components/AdminSkeleton/AdminSkeleton'
 import Button from '@/components/Button/Button'
 import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import { ApiError } from '@/lib/api'
+import { useSession } from '@/lib/auth'
 import {
   createAdminUser,
   getAdminUsers,
@@ -22,6 +23,7 @@ function copyToClipboard(text: string) {
 
 export default function Users() {
   const queryClient = useQueryClient()
+  const session = useSession()
 
   const [formOpen, setFormOpen] = useState(false)
   const [newEmail, setNewEmail] = useState('')
@@ -76,7 +78,16 @@ export default function Users() {
     }
   }
 
-  async function handleToggleStatus(id: number, current: 'ACTIVE' | 'DISABLED') {
+  async function handleToggleStatus(
+    id: number,
+    current: 'ACTIVE' | 'DISABLED',
+    email: string,
+  ) {
+    const message =
+      current === 'ACTIVE'
+        ? `¿Deshabilitar a ${email}? No podrá iniciar sesión y se cerrarán sus sesiones activas.`
+        : `¿Activar a ${email}? Podrá iniciar sesión de nuevo.`
+    if (!window.confirm(message)) return
     try {
       await updateUser(id, { status: current === 'ACTIVE' ? 'DISABLED' : 'ACTIVE' })
       refresh()
@@ -86,11 +97,27 @@ export default function Users() {
   }
 
   async function handleResetPassword(id: number, email: string) {
+    if (
+      !window.confirm(
+        `¿Restablecer la contraseña de ${email}? Se generará una contraseña temporal y se cerrarán sus sesiones activas.`,
+      )
+    ) {
+      return
+    }
     try {
       const result = await resetUserPassword(id)
       setResetInfo({ email, tempPassword: result.tempPassword })
     } catch {
       /* silencioso */
+    }
+  }
+
+  async function handleRoleChange(id: number, role: 'ADMIN' | 'USER') {
+    try {
+      await updateUser(id, { role })
+      refresh()
+    } catch {
+      /* el error se refleja al no cambiar la lista */
     }
   }
 
@@ -254,12 +281,24 @@ export default function Users() {
             <AdminRow
               key={user.id}
               title={user.name}
-              meta={`${user.email} · ${user.role}`}
+              meta={user.email}
               action={
                 <>
                   <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>
                     {user.status === 'ACTIVE' ? 'Activo' : 'Deshabilitado'}
                   </StatusBadge>
+                  <select
+                    className={`${styles.planSelect} ${user.role === 'ADMIN' ? styles.planSelectActive : ''}`}
+                    value={user.role}
+                    disabled={user.id === session.data?.user.id}
+                    onChange={(event) =>
+                      void handleRoleChange(user.id, event.target.value as 'ADMIN' | 'USER')
+                    }
+                    aria-label={`Rol de ${user.name}`}
+                  >
+                    <option value="USER">USER</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
                   <select
                     className={`${styles.planSelect} ${user.plan ? styles.planSelectActive : ''}`}
                     value={user.plan ?? ''}
@@ -283,7 +322,9 @@ export default function Users() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => void handleToggleStatus(user.id, user.status)}
+                    onClick={() =>
+                      void handleToggleStatus(user.id, user.status, user.email)
+                    }
                   >
                     {user.status === 'ACTIVE' ? 'Deshabilitar' : 'Activar'}
                   </Button>

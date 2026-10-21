@@ -131,3 +131,18 @@
   color: var(--color-text);
   background: var(--color-accent-subtle);
 }
+
+.planSelect:disabled,
+.planSelect:disabled:hover {
+  cursor: not-allowed;
+  opacity: 0.6;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.planSelectActive.planSelect:disabled:hover {
+  color: var(--color-info);
+  background: var(--color-info-bg);
+  border-color: var(--color-info-border);
+}

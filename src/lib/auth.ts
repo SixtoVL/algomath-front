@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './api'
+import { api, apiRequest } from './api'
 
 export interface SessionUser {
   id: number
@@ -8,6 +8,9 @@ export interface SessionUser {
   avatar: string | null
   role: string
   must_change_password: boolean
+  plan: 'MONTHLY' | 'SEMESTRAL' | 'ANNUAL' | null
+  status: 'ACTIVE' | 'DISABLED'
+  created_at: string
 }
 
 export function login(input: { email: string; password: string }): Promise<{
@@ -26,13 +29,25 @@ export function logout(): Promise<{ ok: boolean }> {
 
 export function updateProfile(input: {
   name?: string
-  avatar?: string
+  avatar?: string | null
 }): Promise<{ user: SessionUser }> {
   return api.patch('/api/users/me', input)
 }
 
-export function changePassword(newPassword: string): Promise<{ ok: boolean }> {
-  return api.post('/api/auth/change-password', { newPassword })
+export function uploadAvatar(
+  file: Blob,
+  filename = 'avatar.jpg',
+): Promise<{ user: SessionUser; url: string }> {
+  const form = new FormData()
+  form.append('file', file, filename)
+  return apiRequest('/api/users/me/avatar', { method: 'POST', body: form })
+}
+
+export function changePassword(
+  newPassword: string,
+  currentPassword?: string,
+): Promise<{ ok: boolean }> {
+  return api.post('/api/auth/change-password', { newPassword, currentPassword })
 }
 
 export function useSession() {

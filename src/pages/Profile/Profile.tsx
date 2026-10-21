@@ -1,21 +1,34 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useRef, useState } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
+import Collapsible from '@/components/Collapsible/Collapsible'
+import { PLAN_LABELS } from '@/lib/adminApi'
 import { ApiError } from '@/lib/api'
 import { changePassword, updateProfile, useSession } from '@/lib/auth'
+import PhotoEditorDialog from './components/PhotoEditorDialog/PhotoEditorDialog'
 import styles from './Profile.module.css'
+
+const AVATAR_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
 export default function Profile() {
   const queryClient = useQueryClient()
   const session = useSession()
 
   const [name, setName] = useState<string | null>(null)
-  const [avatar, setAvatar] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [pending, setPending] = useState(false)
 
+  const [photoOpen, setPhotoOpen] = useState(false)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null)
+  const [photoRemoving, setPhotoRemoving] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   const [newPw, setNewPw] = useState('')
+  const [currentPw, setCurrentPw] = useState('')
   const [confirmPw, setConfirmPw] = useState('')
   const [pwError, setPwError] = useState<string | null>(null)
   const [pwSaved, setPwSaved] = useState(false)
@@ -39,8 +52,19 @@ export default function Profile() {
 
   const user = session.data.user
   const currentName = name ?? user.name
-  const avatarInput = avatar ?? user.avatar ?? ''
-  const previewSrc = avatarInput.trim() !== '' ? avatarInput : '/avatar.svg'
+  const previewSrc = user.avatar !== '' && user.avatar ? user.avatar : '/avatar.svg'
+  const planLabel = user.plan ? (PLAN_LABELS[user.plan] ?? user.plan) : 'Sin plan'
+  const memberSince = user.created_at
+    ? new Date(user.created_at).toLocaleDateString('es-MX', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : '—'
+
+  async function refreshSession() {
+    await queryClient.invalidateQueries({ queryKey: ['session'] })
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -48,11 +72,8 @@ export default function Profile() {
     setSaved(false)
     setPending(true)
     try {
-      await updateProfile({
-        name: currentName.trim(),
-        avatar: avatarInput.trim() !== '' ? avatarInput.trim() : undefined,
-      })
-      await queryClient.invalidateQueries({ queryKey: ['session'] })
+      await updateProfile({ name: currentName.trim() })
+      await refreshSession()
       setSaved(true)
     } catch (err) {
       setError(
@@ -60,6 +81,58 @@ export default function Profile() {
       )
     } finally {
       setPending(false)
+    }
+  }
+
+  function clearPhotoSelection() {
+    if (photoPreview) {
+      URL.revokeObjectURL(photoPreview)
+    }
+    setPhotoPreview(null)
+    setAvatarFile(null)
+  }
+
+  function closePhotoEditor() {
+    clearPhotoSelection()
+    setPhotoOpen(false)
+    setPhotoError(null)
+  }
+
+  function handleAvatarFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null
+    event.target.value = ''
+    clearPhotoSelection()
+    setPhotoError(null)
+    setPhotoNotice(null)
+    if (!file) return
+    if (!AVATAR_MIME_TYPES.includes(file.type)) {
+      setPhotoError('Formato no admitido. Usa PNG, JPEG o WebP.')
+      return
+    }
+    setAvatarFile(file)
+    setPhotoPreview(URL.createObjectURL(file))
+    setPhotoOpen(true)
+  }
+
+  async function handlePhotoUploaded() {
+    await refreshSession()
+    setPhotoNotice('Foto actualizada.')
+  }
+
+  async function handleAvatarRemove() {
+    setPhotoError(null)
+    setPhotoNotice(null)
+    setPhotoRemoving(true)
+    try {
+      await updateProfile({ avatar: null })
+      await refreshSession()
+      setPhotoNotice('Foto quitada.')
+    } catch (err) {
+      setPhotoError(
+        err instanceof ApiError ? err.message : 'No se pudo quitar la foto. Inténtalo de nuevo.',
+      )
+    } finally {
+      setPhotoRemoving(false)
     }
   }
 
@@ -73,8 +146,9 @@ export default function Profile() {
     setPwSaved(false)
     setPwPending(true)
     try {
-      await changePassword(newPw)
+      await changePassword(newPw, user.must_change_password ? undefined : currentPw)
       setNewPw('')
+      setCurrentPw('')
       setConfirmPw('')
       setPwSaved(true)
     } catch (err) {
@@ -93,15 +167,84 @@ export default function Profile() {
       <p className={styles.eyebrow}>Cuenta</p>
       <h1 className={styles.title}>Mi perfil</h1>
 
-      <div className={styles.card}>
-        <img
-          className={styles.photo}
-          src={previewSrc}
-          alt={`Foto de ${user.name}`}
-          width={160}
-          height={160}
-        />
+      <Collapsible title="Datos de cuenta" defaultOpen>
+        <div className={styles.photoStack}>
+          <div className={styles.viewport}>
+            <img
+              className={styles.viewportImg}
+              src={previewSrc}
+              alt={`Foto de ${user.name}`}
+              draggable={false}
+              onError={(event) => {
+                if (event.currentTarget.src !== `${window.location.origin}/avatar.svg`) {
+                  event.currentTarget.src = '/avatar.svg'
+                }
+              }}
+            />
+          </div>
+
+          {photoError ? (
+            <p className={styles.formError} role="alert">
+              {photoError}
+            </p>
+          ) : null}
+          {photoNotice ? (
+            <p className={styles.formOk} role="status">
+              {photoNotice}
+            </p>
+          ) : null}
+
+          <div className={styles.actions}>
+            <button className={styles.submitGhost} type="button" onClick={() => fileInputRef.current?.click()}>
+              Editar foto de perfil
+            </button>
+            <button
+              className={styles.submitGhost}
+              type="button"
+              disabled={photoRemoving || !user.avatar}
+              onClick={() => void handleAvatarRemove()}
+            >
+              {photoRemoving ? 'Quitando…' : 'Quitar foto'}
+            </button>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className={styles.hiddenInput}
+            onChange={handleAvatarFileChange}
+          />
+
+          <PhotoEditorDialog
+            open={photoOpen}
+            previewUrl={photoPreview}
+            mimeType={avatarFile?.type ?? null}
+            onClose={closePhotoEditor}
+            onUploaded={handlePhotoUploaded}
+          />
+        </div>
+
         <p className={styles.email}>{user.email}</p>
+
+        <dl className={styles.info}>
+          <div className={styles.infoRow}>
+            <dt className={styles.infoLabel}>Rol</dt>
+            <dd className={styles.infoValue}>{user.role}</dd>
+          </div>
+          <div className={styles.infoRow}>
+            <dt className={styles.infoLabel}>Plan</dt>
+            <dd className={styles.infoValue}>{planLabel}</dd>
+          </div>
+          <div className={styles.infoRow}>
+            <dt className={styles.infoLabel}>Estado</dt>
+            <dd className={styles.infoValue}>{user.status === 'ACTIVE' ? 'Activo' : 'Deshabilitado'}</dd>
+          </div>
+          <div className={styles.infoRow}>
+            <dt className={styles.infoLabel}>Miembro desde</dt>
+            <dd className={styles.infoValue}>{memberSince}</dd>
+          </div>
+        </dl>
 
         <form className={styles.form} onSubmit={handleSubmit}>
           {error ? (
@@ -129,31 +272,13 @@ export default function Profile() {
             />
           </div>
 
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="profile-avatar">
-              Foto (URL temporal)
-            </label>
-            <input
-              id="profile-avatar"
-              className={styles.input}
-              type="url"
-              value={avatarInput}
-              onChange={(event) => setAvatar(event.target.value)}
-              placeholder="https://…"
-            />
-            <p className={styles.hint}>
-              Temporal: la subida de archivo llega con el backend.
-            </p>
-          </div>
-
           <button className={styles.submit} type="submit" disabled={pending}>
             {pending ? 'Guardando…' : 'Guardar cambios'}
           </button>
         </form>
-      </div>
+      </Collapsible>
 
-      <div className={styles.card}>
-        <h2 className={styles.cardTitle}>Cambiar contraseña</h2>
+      <Collapsible title="Cambiar contraseña">
         <form className={styles.form} onSubmit={handlePasswordChange}>
           {pwError ? (
             <p className={styles.formError} role="alert">
@@ -166,12 +291,29 @@ export default function Profile() {
             </p>
           ) : null}
 
+          {!user.must_change_password ? (
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="pw-current">
+                Contraseña actual
+              </label>
+              <input
+                id="pw-current"
+                className={styles.input}
+                type="password"
+                autoComplete="current-password"
+                value={currentPw}
+                onChange={(event) => setCurrentPw(event.target.value)}
+                required
+              />
+            </div>
+          ) : null}
+
           <div className={styles.field}>
-            <label className={styles.label} htmlFor="pw-current">
+            <label className={styles.label} htmlFor="pw-new">
               Nueva contraseña
             </label>
             <input
-              id="pw-current"
+              id="pw-new"
               className={styles.input}
               type="password"
               autoComplete="new-password"
@@ -202,7 +344,7 @@ export default function Profile() {
             {pwPending ? 'Guardando…' : 'Cambiar contraseña'}
           </button>
         </form>
-      </div>
+      </Collapsible>
     </div>
   )
 }

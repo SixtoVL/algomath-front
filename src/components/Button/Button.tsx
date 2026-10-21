@@ -32,7 +32,7 @@ export default function Button({
     `${variant === 'primary' ? styles.primary : styles.secondary} ` +
     `${size === 'sm' ? styles.small : ''}`
 
-  if (onClick && !disabled) {
+  if (!disabled && (onClick || type === 'submit')) {
     return (
       <button type={type} className={className} onClick={onClick} title={title}>
         {children}
