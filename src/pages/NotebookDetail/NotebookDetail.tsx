@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
 import CardMenu from '@/components/CardMenu/CardMenu'
@@ -6,8 +6,14 @@ import ExcalidrawBoard from '@/components/ExcalidrawBoard/ExcalidrawBoard'
 import NotFound from '@/pages/NotFound/NotFound'
 import type { ExcalidrawImperativeAPI } from '@/components/ExcalidrawBoard/ExcalidrawLazy'
 import type { LiveScene } from '@/lib/exportPdf'
-import { addPage, deletePage, getNotebook, updatePageScene } from '@/lib/notebooks'
-import type { ExcalidrawElement } from '@/lib/notebooks'
+import {
+  addPage,
+  deletePage,
+  getNotebook,
+  subscribe,
+  updatePageScene,
+} from '@/lib/notebooks'
+import type { ExcalidrawElement, Notebook, SceneFiles } from '@/lib/notebooks'
 import PageStrip from './components/PageStrip/PageStrip'
 import styles from './NotebookDetail.module.css'
 
@@ -23,19 +29,36 @@ function initialSidebarOpen(): boolean {
 
 export default function NotebookDetail() {
   const { id = '' } = useParams()
-  const [version, setVersion] = useState(0)
+  const [notebook, setNotebook] = useState<Notebook | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [thumbsOpen, setThumbsOpen] = useState(initialSidebarOpen)
   const [exporting, setExporting] = useState<'page' | 'notebook' | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null)
-  const notebook = getNotebook(id)
 
-  function refresh() {
-    setVersion((v) => v + 1)
+  useEffect(() => {
+    let cancelled = false
+    void getNotebook(id).then((next) => {
+      if (cancelled) return
+      setNotebook(next)
+      setLoaded(true)
+    })
+    const unsubscribe = subscribe(() => {
+      void getNotebook(id).then((next) => {
+        if (cancelled) return
+        setNotebook(next)
+      })
+    })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [id])
+
+  if (!loaded) {
+    return null
   }
-
-  void version
 
   if (!notebook) {
     return <NotFound />
@@ -47,23 +70,21 @@ export default function NotebookDetail() {
 
   function handleAddPage() {
     if (!notebook) return
-    addPage(notebook.id, {})
-    setActiveIndex(pages.length)
-    refresh()
+    void addPage(notebook.id, {}).then((page) => {
+      if (page) setActiveIndex(notebook.pages.length)
+    })
   }
 
-  function handleSceneChange(pageId: string, elements: ExcalidrawElement[]) {
+  function handleSceneChange(pageId: string, elements: ExcalidrawElement[], files: SceneFiles) {
     if (!notebook) return
-    updatePageScene(notebook.id, pageId, elements)
-    refresh()
+    void updatePageScene(notebook.id, pageId, elements, files)
   }
 
   function handleDeleteActivePage() {
     if (!notebook || !activePage) return
     if (!window.confirm('¿Eliminar esta página?')) return
-    deletePage(notebook.id, activePage.id)
+    void deletePage(notebook.id, activePage.id)
     setActiveIndex(0)
-    refresh()
   }
 
   function toggleThumbs() {
@@ -119,11 +140,10 @@ export default function NotebookDetail() {
       .then((module) =>
         module.exportNotebookToPdf(
           notebook.title,
-          // Orden del cuaderno; la hoja activa aporta su escena viva.
           pages.map((page) =>
             page.id === activePage?.id
               ? scene
-              : { elements: page.elements, appState: scene.appState, files: {} },
+              : { elements: page.elements, appState: scene.appState, files: page.files },
           ),
         ),
       )
@@ -224,7 +244,9 @@ export default function NotebookDetail() {
             <ExcalidrawBoard
               key={activePage.id}
               elements={activePage.elements}
-              onSceneChange={(elements) => handleSceneChange(activePage.id, elements)}
+              files={activePage.files}
+              deletedInkIds={activePage.deletedInkIds}
+              onSceneChange={(elements, files) => handleSceneChange(activePage.id, elements, files)}
               onApi={(api) => {
                 apiRef.current = api
               }}

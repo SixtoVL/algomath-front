@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   createNotebook,
   deleteNotebook,
   listNotebooks,
   renameNotebook,
   reorderNotebooks,
+  subscribe,
   togglePin,
 } from '@/lib/notebooks'
-import type { NotebookSort } from '@/lib/notebooks'
+import type { Notebook, NotebookSort } from '@/lib/notebooks'
 import NewNotebookDialog from './components/NewNotebookDialog/NewNotebookDialog'
 import NotebookCard from './components/NotebookCard/NotebookCard'
 import styles from './Notebooks.module.css'
@@ -21,34 +22,43 @@ const SORT_OPTIONS: { value: NotebookSort; label: string }[] = [
 
 export default function Notebooks() {
   const [sort, setSort] = useState<NotebookSort>('manual')
-  const [items, setItems] = useState(() => listNotebooks('manual'))
+  const [items, setItems] = useState<Notebook[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [dragId, setDragId] = useState<string | null>(null)
   const fabRef = useRef<HTMLButtonElement>(null)
 
-  function refresh(nextSort: NotebookSort = sort) {
-    setItems(listNotebooks(nextSort))
-  }
+  useEffect(() => {
+    let cancelled = false
+    void listNotebooks(sort).then((next) => {
+      if (!cancelled) setItems(next)
+    })
+    const unsubscribe = subscribe(() => {
+      void listNotebooks(sort).then((next) => {
+        if (!cancelled) setItems(next)
+      })
+    })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [sort])
 
   function handleSortChange(next: NotebookSort) {
     setSort(next)
-    refresh(next)
   }
 
-  function handleCreate(title: string) {
+  async function handleCreate(title: string) {
     if (!title.trim()) return
-    createNotebook(title)
+    await createNotebook(title)
     setDialogOpen(false)
     fabRef.current?.focus()
-    refresh()
   }
 
   function handleDelete(id: string) {
     if (!window.confirm('¿Eliminar este cuaderno y sus páginas?')) return
-    deleteNotebook(id)
-    refresh()
+    void deleteNotebook(id)
   }
 
   function startEdit(id: string, current: string) {
@@ -56,15 +66,13 @@ export default function Notebooks() {
     setEditingTitle(current)
   }
 
-  function handleRename(id: string) {
-    renameNotebook(id, editingTitle)
+  async function handleRename(id: string) {
+    await renameNotebook(id, editingTitle)
     setEditingId(null)
-    refresh()
   }
 
-  function handleTogglePin(id: string) {
-    togglePin(id)
-    refresh()
+  async function handleTogglePin(id: string) {
+    await togglePin(id)
   }
 
   function handleMove(id: string, direction: -1 | 1) {
@@ -74,13 +82,10 @@ export default function Notebooks() {
     if (from < 0 || to < 0 || to >= ids.length) return
     const [moved] = ids.splice(from, 1)
     ids.splice(to, 0, moved)
-    reorderNotebooks(ids)
+    void reorderNotebooks(ids)
     if (sort !== 'manual') {
       setSort('manual')
-      refresh('manual')
-      return
     }
-    refresh()
   }
 
   function handleDropOn(targetId: string) {
@@ -91,15 +96,20 @@ export default function Notebooks() {
     if (from < 0 || to < 0) return
     const [moved] = ids.splice(from, 1)
     ids.splice(to, 0, moved)
-    reorderNotebooks(ids)
-    refresh('manual')
+    void reorderNotebooks(ids)
+    if (sort !== 'manual') {
+      setSort('manual')
+    }
   }
 
   return (
     <div className={styles.page}>
       <header className={styles.header}>
         <h1 className={styles.title}>Cuadernos</h1>
-        <p className={styles.lead}>Tus apuntes por curso y cuadernos libres. Se guardan en este navegador (fase 1).</p>
+        <p className={styles.lead}>
+          Tus apuntes por curso y cuadernos libres. Si inicias sesión, se sincronizan entre
+          dispositivos.
+        </p>
       </header>
 
       <div className={styles.toolbar}>

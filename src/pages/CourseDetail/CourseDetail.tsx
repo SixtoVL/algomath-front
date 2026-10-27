@@ -9,7 +9,8 @@ import Section from '@/components/Section/Section'
 import { ApiError } from '@/lib/api'
 import { useSession } from '@/lib/auth'
 import { getCourse, getCourseNeighbors, getRelatedCourses } from '@/lib/coursesApi'
-import { ensureCourseNotebook, getCourseNotebook } from '@/lib/notebooks'
+import { ensureCourseNotebook, getCourseNotebook, subscribe } from '@/lib/notebooks'
+import type { Notebook } from '@/lib/notebooks'
 import { getCourseProgress } from '@/lib/progressApi'
 import { portfolio } from '@/content/portfolio'
 import NotFound from '@/pages/NotFound/NotFound'
@@ -18,15 +19,29 @@ import styles from './CourseDetail.module.css'
 export default function CourseDetail() {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
-  const [notebookVersion, setNotebookVersion] = useState(0)
+  const [courseNotebook, setCourseNotebook] = useState<Notebook | null>(null)
   const session = useSession()
   const loggedIn = Boolean(session.data?.user)
   const [progressOpen, setProgressOpen] = useState(false)
 
-  void notebookVersion
-
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [slug])
+
+  useEffect(() => {
+    let cancelled = false
+    void getCourseNotebook(slug).then((next) => {
+      if (!cancelled) setCourseNotebook(next)
+    })
+    const unsubscribe = subscribe(() => {
+      void getCourseNotebook(slug).then((next) => {
+        if (!cancelled) setCourseNotebook(next)
+      })
+    })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
   }, [slug])
 
   const detailQuery = useQuery({
@@ -82,11 +97,9 @@ export default function CourseDetail() {
   }
 
   const course = detailQuery.data.course
-  const courseNotebook = getCourseNotebook(course.slug)
 
-  function handleNotebook() {
-    const notebook = ensureCourseNotebook(course.slug, course.title)
-    setNotebookVersion((v) => v + 1)
+  async function handleNotebook() {
+    const notebook = await ensureCourseNotebook(course.slug, course.title)
     navigate(`/cuadernos/${notebook.id}`)
   }
 

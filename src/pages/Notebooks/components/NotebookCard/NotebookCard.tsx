@@ -45,7 +45,8 @@ export default function NotebookCard({
   onDropOn,
   onDragEnd,
 }: NotebookCardProps) {
-  const firstScene = notebook.pages[0]?.elements ?? []
+  const firstPage = notebook.pages[0]
+  const firstScene = firstPage?.elements ?? []
   const initial = notebook.title.trim().charAt(0).toUpperCase() || '·'
 
   function handleMenuSelect(id: string) {
@@ -89,7 +90,13 @@ export default function NotebookCard({
     >
       <div className={styles.cover}>
         {firstScene.length > 0 ? (
-          <SceneThumb elements={firstScene} width={320} height={140} label={`Portada ${notebook.title}`} />
+          <SceneThumb
+            elements={firstScene}
+            files={firstPage?.files}
+            width={320}
+            height={140}
+            label={`Portada ${notebook.title}`}
+          />
         ) : (
           <span className={styles.coverEmpty} aria-hidden="true">
             {initial}

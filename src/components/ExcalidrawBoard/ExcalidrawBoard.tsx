@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useRef } from 'react'
-import type { ExcalidrawElement } from '@/lib/notebooks'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { mergeScene } from '@/lib/notebooks'
+import type { ExcalidrawElement, SceneFiles } from '@/lib/notebooks'
 import type { ExcalidrawImperativeAPI } from './ExcalidrawLazy'
 import styles from './ExcalidrawBoard.module.css'
 
@@ -9,7 +10,9 @@ const LazyExcalidraw = lazy(() =>
 
 interface ExcalidrawBoardProps {
   elements: ExcalidrawElement[]
-  onSceneChange: (elements: ExcalidrawElement[]) => void
+  files: SceneFiles
+  deletedInkIds: string[]
+  onSceneChange: (elements: ExcalidrawElement[], files: SceneFiles) => void
   onApi?: (api: ExcalidrawImperativeAPI | null) => void
 }
 
@@ -21,9 +24,18 @@ function currentTheme(): 'dark' | 'light' {
   }
 }
 
-export default function ExcalidrawBoard({ elements, onSceneChange, onApi }: ExcalidrawBoardProps) {
+export default function ExcalidrawBoard({
+  elements,
+  files,
+  deletedInkIds,
+  onSceneChange,
+  onApi,
+}: ExcalidrawBoardProps) {
   const timerRef = useRef<number | null>(null)
   const onApiRef = useRef(onApi)
+  const apiRef = useRef<ExcalidrawImperativeAPI | null>(null)
+  const filesRef = useRef<SceneFiles>(files)
+  const [apiReady, setApiReady] = useState(false)
 
   useEffect(() => {
     onApiRef.current = onApi
@@ -39,22 +51,49 @@ export default function ExcalidrawBoard({ elements, onSceneChange, onApi }: Exca
     [],
   )
 
+  useEffect(() => {
+    if (!apiReady) return
+    const api = apiRef.current
+    if (!api) return
+    const live = api.getSceneElements() as unknown as ExcalidrawElement[]
+    const merged = mergeScene(
+      { elements: live, files: filesRef.current as Record<string, unknown>, deletedInkIds: [] },
+      { elements, files: files as Record<string, unknown>, deletedInkIds },
+    )
+    const same =
+      merged.elements.length === live.length &&
+      merged.elements.every((element, index) => element === live[index])
+    if (same) return
+    void import('@excalidraw/excalidraw').then(({ CaptureUpdateAction }) => {
+      api.updateScene({ elements: merged.elements, captureUpdate: CaptureUpdateAction.NEVER })
+    })
+    filesRef.current = merged.files as SceneFiles
+  }, [apiReady, elements, files, deletedInkIds])
+
   return (
     <div className={styles.board}>
       <Suspense fallback={<p className={styles.loading}>Cargando pizarra…</p>}>
         <LazyExcalidraw
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          initialData={{ elements: elements as any }}
-          onChange={(next) => {
+          initialData={{ elements: elements as any, files }}
+          onChange={(next, _appState, changedFiles) => {
+            if (changedFiles) {
+              filesRef.current = changedFiles
+            }
             if (timerRef.current !== null) {
               window.clearTimeout(timerRef.current)
             }
             const snapshot = [...next] as ExcalidrawElement[]
+            const filesSnapshot = filesRef.current
             timerRef.current = window.setTimeout(() => {
-              onSceneChange(snapshot)
+              onSceneChange(snapshot, filesSnapshot)
             }, 1000)
           }}
-          excalidrawAPI={(api) => onApiRef.current?.(api)}
+          excalidrawAPI={(api) => {
+            apiRef.current = api
+            setApiReady(api !== null)
+            onApiRef.current?.(api)
+          }}
           theme={currentTheme()}
           langCode="es-ES"
           validateEmbeddable={[
@@ -78,7 +117,7 @@ export default function ExcalidrawBoard({ elements, onSceneChange, onApi }: Exca
               clearCanvas: true,
               changeViewBackgroundColor: true,
             },
-            tools: { image: false },
+            tools: { image: true },
           }}
         />
       </Suspense>

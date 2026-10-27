@@ -1,15 +1,22 @@
 import { useEffect, useRef } from 'react'
-import type { ExcalidrawElement } from '@/lib/notebooks'
+import type { ExcalidrawElement, SceneFiles } from '@/lib/notebooks'
 import styles from './SceneThumb.module.css'
 
 interface SceneThumbProps {
   elements: ExcalidrawElement[]
+  files?: SceneFiles
   width?: number
   height?: number
   label: string
 }
 
-export default function SceneThumb({ elements, width = 160, height = 110, label }: SceneThumbProps) {
+export default function SceneThumb({
+  elements,
+  files,
+  width = 160,
+  height = 110,
+  label,
+}: SceneThumbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -27,7 +34,7 @@ export default function SceneThumb({ elements, width = 160, height = 110, label 
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           elements: elements as any,
           appState: { exportBackground: true, viewBackgroundColor: '#ffffff' },
-          files: {},
+          files: files ?? {},
           exportPadding: 10,
         })
         .then((exported: HTMLCanvasElement) => {
@@ -43,7 +50,7 @@ export default function SceneThumb({ elements, width = 160, height = 110, label 
     return () => {
       cancelled = true
     }
-  }, [elements, width, height])
+  }, [elements, width, height, files])
 
   if (elements.length === 0) {
     return <span className={styles.blank}>Hoja en blanco</span>

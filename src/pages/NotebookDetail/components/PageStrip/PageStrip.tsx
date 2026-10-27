@@ -22,7 +22,11 @@ export default function PageStrip({ pages, activeIndex, onSelect }: PageStripPro
         >
           <span className={styles.thumbNum}>{index + 1}</span>
           <span className={styles.thumbPaper}>
-            <SceneThumb elements={page.elements} label={`Miniatura página ${index + 1}`} />
+            <SceneThumb
+              elements={page.elements}
+              files={page.files}
+              label={`Miniatura página ${index + 1}`}
+            />
           </span>
           {page.topicTitle ? <span className={styles.thumbMeta}>{page.topicTitle}</span> : null}
         </button>

@@ -3,6 +3,7 @@ import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import UserMenu from '@/components/UserMenu/UserMenu'
 import { site } from '@/content/site'
 import { useSession } from '@/lib/auth'
+import { useNotebookSync } from '@/lib/notebooks/useNotebookSync'
 import styles from './RootLayout.module.css'
 
 const publicNavItems = [
@@ -19,6 +20,7 @@ const memberNavItems = [
 
 export default function RootLayout() {
   const session = useSession()
+  useNotebookSync()
   const navItems = session.isSuccess ? memberNavItems : publicNavItems
   return (
     <div className={styles.shell}>
