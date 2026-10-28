@@ -48,7 +48,7 @@ export interface AdminTopicDetail {
   sections: TopicSection[]
 }
 
-export type SectionKind = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'QUIZ'
+export type SectionKind = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'QUIZ' | 'CAROUSEL'
 
 export interface TopicSection {
   id: number
@@ -64,12 +64,18 @@ export interface QuizQuestion {
   explanation?: string
 }
 
+export interface CarouselSlide {
+  url: string
+  caption?: string
+}
+
 export type SectionInput =
   | { kind: 'TEXT'; markdown: string; title?: string }
   | { kind: 'IMAGE'; url: string; caption?: string; title?: string }
   | { kind: 'VIDEO'; url: string; title?: string }
   | { kind: 'PDF'; url: string; title?: string }
   | { kind: 'QUIZ'; questions: QuizQuestion[]; title?: string }
+  | { kind: 'CAROUSEL'; images: CarouselSlide[]; title?: string }
 
 export interface SectionPatch {
   markdown?: string
@@ -77,6 +83,7 @@ export interface SectionPatch {
   caption?: string | null
   title?: string | null
   questions?: QuizQuestion[]
+  images?: CarouselSlide[]
 }
 
 export type UserPlan = 'MONTHLY' | 'SEMESTRAL' | 'ANNUAL' | null

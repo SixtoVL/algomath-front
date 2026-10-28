@@ -447,7 +447,8 @@
 }
 
 .sectionImage {
-  max-width: 100%;
+  max-width: 24rem;
+  width: 100%;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
 }
@@ -471,4 +472,34 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-2);
   align-items: center;
+}
+
+.carouselList {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+.carouselRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.carouselThumb {
+  width: 6rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.carouselThumbEmpty {
+  display: block;
+  background: var(--color-surface-raised);
 }

@@ -346,6 +346,97 @@
   text-align: center;
 }
 
+.carousel {
+  position: relative;
+  width: 100%;
+}
+
+.carouselTrack {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.carouselTrack::-webkit-scrollbar {
+  display: none;
+}
+
+.carouselSlide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  display: grid;
+  justify-items: center;
+}
+
+.carouselArrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.carouselArrow:hover:not(:disabled) {
+  transform: translateY(-50%) scale(1.06);
+  border-color: var(--color-border-strong);
+}
+
+.carouselArrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.carouselArrowPrev {
+  left: var(--space-2);
+}
+
+.carouselArrowNext {
+  right: var(--space-2);
+}
+
+.carouselDots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.carouselDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.carouselDotOn {
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
 .videoWrap {
   position: relative;
   width: 100%;

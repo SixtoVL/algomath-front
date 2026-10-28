@@ -113,6 +113,12 @@ interface DraftQuestion {
   explanation: string
 }
 
+interface DraftSlide {
+  key: string
+  url: string
+  caption: string
+}
+
 interface DraftSection {
   key: string
   id?: number
@@ -122,6 +128,7 @@ interface DraftSection {
   caption: string
   title: string
   questions: DraftQuestion[]
+  slides: DraftSlide[]
 }
 
 const SECTION_LABELS: Record<SectionKind, string> = {
@@ -130,7 +137,10 @@ const SECTION_LABELS: Record<SectionKind, string> = {
   VIDEO: 'Video',
   PDF: 'PDF',
   QUIZ: 'Quiz',
+  CAROUSEL: 'Carrusel',
 }
+
+const CAROUSEL_MAX_SLIDES = 20
 
 const INTRO_KEY = '__intro__'
 
@@ -243,10 +253,14 @@ function toDraftSection(section: TopicSection): DraftSection {
     caption?: unknown
     title?: unknown
     questions?: unknown
+    images?: unknown
   }
   const text = (value: unknown): string => (typeof value === 'string' ? value : '')
   const rawQuestions = Array.isArray(payload.questions)
     ? (payload.questions as QuizQuestion[])
+    : []
+  const rawImages = Array.isArray(payload.images)
+    ? (payload.images as { url?: unknown; caption?: unknown }[])
     : []
   return {
     key: `dbsec-${section.id}`,
@@ -266,6 +280,11 @@ function toDraftSection(section: TopicSection): DraftSection {
       answer: typeof question.answer === 'number' ? question.answer : 0,
       explanation: text(question.explanation),
     })),
+    slides: rawImages.map((image) => ({
+      key: nextSectionKey(),
+      url: text(image.url),
+      caption: text(image.caption),
+    })),
   }
 }
 
@@ -281,6 +300,7 @@ function blankSection(kind: SectionKind): DraftSection {
       kind === 'QUIZ'
         ? [{ key: nextSectionKey(), q: '', options: ['', ''], answer: 0, explanation: '' }]
         : [],
+    slides: [],
   }
 }
 
@@ -330,6 +350,7 @@ function snapshot(input: SnapshotInput): string {
         url: section.url,
         caption: section.caption,
         title: section.title,
+        slides: section.slides.map((slide) => ({ url: slide.url, caption: slide.caption })),
         questions: section.questions.map((question) => ({
           q: question.q,
           options: question.options,
@@ -364,14 +385,27 @@ function sectionPayload(section: DraftSection): SectionInput {
           explanation: question.explanation || undefined,
         })),
       }
+    case 'CAROUSEL':
+      return {
+        kind: 'CAROUSEL',
+        title,
+        images: section.slides
+          .filter((slide) => slide.url.trim())
+          .map((slide) => ({
+            url: slide.url,
+            caption: slide.caption.trim() || undefined,
+          })),
+      }
   }
 }
 
-// Destino de una imagen elegida en el editor: la portada del curso o una
-// sección IMAGE concreta (el recorte se aplica al destino elegido).
+// Destino de una imagen elegida en el editor: la portada del curso, una
+// sección IMAGE concreta o una slide de un CAROUSEL (el recorte se aplica
+// al destino elegido).
 type ImageTarget =
   | { kind: 'cover' }
   | { kind: 'section'; topicKey: string; sectionKey: string }
+  | { kind: 'carousel-slide'; topicKey: string; sectionKey: string; slideKey: string }
 
 export default function CourseEditor() {
   const { slug } = useParams()
@@ -450,8 +484,10 @@ export default function CourseEditor() {
       if (target.kind === 'cover') {
         const uploaded = await uploadImageFile(file)
         setCoverImage(uploaded.url)
-      } else {
+      } else if (target.kind === 'section') {
         await uploadSectionImage(target.topicKey, target.sectionKey, file)
+      } else {
+        await uploadCarouselSlide(target.topicKey, target.sectionKey, target.slideKey, file)
       }
     } catch {
       setFormError('No se pudo subir la imagen.')
@@ -466,7 +502,11 @@ export default function CourseEditor() {
       setCoverImage(uploaded.url)
       return
     }
-    await uploadSectionImage(target.topicKey, target.sectionKey, file)
+    if (target.kind === 'section') {
+      await uploadSectionImage(target.topicKey, target.sectionKey, file)
+      return
+    }
+    await uploadCarouselSlide(target.topicKey, target.sectionKey, target.slideKey, file)
   }
 
   // Línea base del formulario: snapshot tras hidratar del servidor (o el
@@ -1005,6 +1045,17 @@ export default function CourseEditor() {
             }
             break
           }
+          case 'CAROUSEL': {
+            if (section.slides.length === 0) {
+              return `${label}: agrega al menos una imagen o quítala.`
+            }
+            for (const [sIndex, slide] of section.slides.entries()) {
+              if (!slide.url.trim()) {
+                return `${label}, imagen ${sIndex + 1}: sube la imagen o quítala.`
+              }
+            }
+            break
+          }
         }
       }
     }
@@ -1034,6 +1085,42 @@ export default function CourseEditor() {
     try {
       const uploaded = await uploadImageFile(file)
       patchSection(topicKey, sectionKey, { url: uploaded.url })
+    } finally {
+      setUploadingKey((current) => (current === uploadKey ? null : current))
+    }
+  }
+
+  async function uploadCarouselSlide(
+    topicKey: string,
+    sectionKey: string,
+    slideKey: string,
+    file: File,
+  ) {
+    const uploadKey = `${topicKey}:${sectionKey}:${slideKey}`
+    setUploadingKey(uploadKey)
+    try {
+      const uploaded = await uploadImageFile(file)
+      setTopics((current) =>
+        current.map((topic) =>
+          topic.key === topicKey
+            ? {
+                ...topic,
+                sections: topic.sections.map((section) =>
+                  section.key === sectionKey
+                    ? {
+                        ...section,
+                        slides: section.slides.map((slide) =>
+                          slide.key === slideKey ? { ...slide, url: uploaded.url } : slide,
+                        ),
+                      }
+                    : section,
+                ),
+              }
+            : topic,
+        ),
+      )
+    } catch {
+      setFormError('No se pudo subir la imagen.')
     } finally {
       setUploadingKey((current) => (current === uploadKey ? null : current))
     }
@@ -1692,7 +1779,8 @@ export default function CourseEditor() {
           <h2 className={styles.zoneTitle}>Secciones del tema</h2>
           {activeTopic.sections.length === 0 ? (
             <p className={styles.status}>
-              Aún no hay secciones. Agrega la primera abajo: texto, PDF, imagen, video o quiz.
+              Aún no hay secciones. Agrega la primera abajo: texto, imagen, video, PDF, quiz o
+              carrusel.
             </p>
           ) : null}
           {activeTopic.sections.length > 0 ? (
@@ -1834,6 +1922,143 @@ export default function CourseEditor() {
                         />
                       </div>
                     </>
+                  ) : null}
+
+                  {section.kind === 'CAROUSEL' ? (
+                    <div className={styles.field}>
+                      <span className={styles.label}>
+                        Imágenes ({section.slides.length}/{CAROUSEL_MAX_SLIDES})
+                      </span>
+                      {section.slides.length > 0 ? (
+                        <ul className={styles.carouselList}>
+                          {section.slides.map((slide, slideIndex) => (
+                            <li key={slide.key} className={styles.carouselRow}>
+                              {slide.url ? (
+                                <img
+                                  className={styles.carouselThumb}
+                                  src={slide.url}
+                                  alt={slide.caption || `Imagen ${slideIndex + 1}`}
+                                />
+                              ) : (
+                                <span
+                                  className={`${styles.carouselThumb} ${styles.carouselThumbEmpty}`}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <input
+                                className={styles.input}
+                                value={slide.caption}
+                                onChange={(event) =>
+                                  patchSection(activeTopic.key, section.key, {
+                                    slides: section.slides.map((item) =>
+                                      item.key === slide.key
+                                        ? { ...item, caption: event.target.value }
+                                        : item,
+                                    ),
+                                  })
+                                }
+                                placeholder="Descripción (opcional)"
+                                aria-label={`Descripción de la imagen ${slideIndex + 1}`}
+                              />
+                              <div className={styles.topicActions}>
+                                <button
+                                  type="button"
+                                  className={styles.mini}
+                                  disabled={slideIndex === 0}
+                                  onClick={() =>
+                                    patchSection(activeTopic.key, section.key, {
+                                      slides: section.slides.map((item, index) => {
+                                        if (index === slideIndex) {
+                                          return section.slides[slideIndex - 1]
+                                        }
+                                        if (index === slideIndex - 1) {
+                                          return section.slides[slideIndex]
+                                        }
+                                        return item
+                                      }),
+                                    })
+                                  }
+                                  title="Subir"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  className={styles.mini}
+                                  disabled={slideIndex === section.slides.length - 1}
+                                  onClick={() =>
+                                    patchSection(activeTopic.key, section.key, {
+                                      slides: section.slides.map((item, index) => {
+                                        if (index === slideIndex) {
+                                          return section.slides[slideIndex + 1]
+                                        }
+                                        if (index === slideIndex + 1) {
+                                          return section.slides[slideIndex]
+                                        }
+                                        return item
+                                      }),
+                                    })
+                                  }
+                                  title="Bajar"
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  type="button"
+                                  className={styles.miniDanger}
+                                  onClick={() =>
+                                    patchSection(activeTopic.key, section.key, {
+                                      slides: section.slides.filter(
+                                        (item) => item.key !== slide.key,
+                                      ),
+                                    })
+                                  }
+                                  title="Quitar imagen"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={styles.status}>Aún no hay imágenes en el carrusel.</p>
+                      )}
+                      <div className={styles.uploadRow}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={
+                            section.slides.length >= CAROUSEL_MAX_SLIDES ||
+                            (uploadingKey?.startsWith(`${activeTopic.key}:${section.key}:`) ??
+                              false)
+                          }
+                          onClick={() => {
+                            const slide: DraftSlide = {
+                              key: nextSectionKey(),
+                              url: '',
+                              caption: '',
+                            }
+                            patchSection(activeTopic.key, section.key, {
+                              slides: [...section.slides, slide],
+                            })
+                            pickImage({
+                              kind: 'carousel-slide',
+                              topicKey: activeTopic.key,
+                              sectionKey: section.key,
+                              slideKey: slide.key,
+                            })
+                          }}
+                        >
+                          {uploadingKey?.startsWith(`${activeTopic.key}:${section.key}:`)
+                            ? 'Subiendo…'
+                            : '+ Agregar imagen'}
+                        </Button>
+                        {section.slides.length >= CAROUSEL_MAX_SLIDES ? (
+                          <p className={styles.status}>Máximo {CAROUSEL_MAX_SLIDES} imágenes.</p>
+                        ) : null}
+                      </div>
+                    </div>
                   ) : null}
 
                   {section.kind === 'VIDEO' ? (
@@ -2027,6 +2252,7 @@ export default function CourseEditor() {
                 { id: 'VIDEO', label: 'Video' },
                 { id: 'PDF', label: 'PDF' },
                 { id: 'QUIZ', label: 'Quiz' },
+                { id: 'CAROUSEL', label: 'Carrusel de imágenes' },
               ]}
               onSelect={(id) => addSection(activeTopic.key, id as SectionKind)}
             />

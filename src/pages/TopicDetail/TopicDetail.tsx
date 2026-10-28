@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
 import CourseBody from '@/components/CourseBody/CourseBody'
@@ -32,6 +32,121 @@ const KIND_LABELS: Record<ApiTopicSection['kind'], string> = {
   VIDEO: 'Video',
   PDF: 'PDF',
   QUIZ: 'Quiz',
+  CAROUSEL: 'Carrusel',
+}
+
+interface CarouselSlideView {
+  url: string
+  caption: string
+}
+
+function ImageCarousel({ slides }: { slides: CarouselSlideView[] }) {
+  const [current, setCurrent] = useState(0)
+  const trackRef = useRef<HTMLDivElement>(null)
+
+  function handleScroll() {
+    const track = trackRef.current
+    if (!track || track.children.length === 0) return
+    const center = track.scrollLeft + track.clientWidth / 2
+    let best = 0
+    let bestDistance = Number.POSITIVE_INFINITY
+    for (let index = 0; index < track.children.length; index += 1) {
+      const child = track.children[index] as HTMLElement
+      const childCenter = child.offsetLeft + child.clientWidth / 2
+      const distance = Math.abs(childCenter - center)
+      if (distance < bestDistance) {
+        bestDistance = distance
+        best = index
+      }
+    }
+    setCurrent(best)
+  }
+
+  function goTo(index: number) {
+    const clamped = Math.max(0, Math.min(index, slides.length - 1))
+    setCurrent(clamped)
+    const track = trackRef.current
+    const child = track?.children[clamped] as HTMLElement | undefined
+    if (track && child) {
+      track.scrollTo({
+        left: child.offsetLeft - (track.clientWidth - child.clientWidth) / 2,
+        behavior: 'smooth',
+      })
+    }
+  }
+
+  const caption = (slides[current]?.caption ?? '').trim()
+
+  return (
+    <figure className={styles.figure}>
+      <div className={styles.carousel}>
+        {slides.length > 1 ? (
+          <button
+            type="button"
+            className={`${styles.carouselArrow} ${styles.carouselArrowPrev}`}
+            onClick={() => goTo(current - 1)}
+            disabled={current === 0}
+            aria-label="Imagen anterior"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M15 6l-6 6 6 6"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        ) : null}
+        <div ref={trackRef} className={styles.carouselTrack} onScroll={handleScroll}>
+          {slides.map((slide, index) => (
+            <div key={`${slide.url}-${index}`} className={styles.carouselSlide}>
+              <img
+                className={styles.media}
+                src={slide.url}
+                alt={slide.caption || `Imagen ${index + 1}`}
+              />
+            </div>
+          ))}
+        </div>
+        {slides.length > 1 ? (
+          <button
+            type="button"
+            className={`${styles.carouselArrow} ${styles.carouselArrowNext}`}
+            onClick={() => goTo(current + 1)}
+            disabled={current === slides.length - 1}
+            aria-label="Imagen siguiente"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M9 6l6 6-6 6"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        ) : null}
+      </div>
+      {slides.length > 1 ? (
+        <div className={styles.carouselDots}>
+          {slides.map((slide, index) => (
+            <button
+              key={`${slide.url}-dot-${index}`}
+              type="button"
+              className={index === current ? styles.carouselDotOn : styles.carouselDot}
+              onClick={() => goTo(index)}
+              aria-label={`Ir a la imagen ${index + 1}`}
+              aria-current={index === current}
+            />
+          ))}
+        </div>
+      ) : null}
+      {caption ? <figcaption className={styles.figcaption}>{caption}</figcaption> : null}
+    </figure>
+  )
 }
 
 function isBlankLegacy(contentHtml: string | undefined, hasPdf: boolean): boolean {
@@ -99,6 +214,18 @@ function TopicSection({ section }: { section: ApiTopicSection }) {
         {caption ? <figcaption className={styles.figcaption}>{caption}</figcaption> : null}
       </figure>
     )
+  }
+
+  if (section.kind === 'CAROUSEL') {
+    const raw = Array.isArray(payload.images) ? payload.images : []
+    const slides = (raw as { url?: unknown; caption?: unknown }[])
+      .map((image) => ({
+        url: typeof image.url === 'string' ? image.url.trim() : '',
+        caption: typeof image.caption === 'string' ? image.caption.trim() : '',
+      }))
+      .filter((slide) => slide.url)
+    if (slides.length === 0) return null
+    return <ImageCarousel key={section.id} slides={slides} />
   }
 
   if (section.kind === 'VIDEO') {
