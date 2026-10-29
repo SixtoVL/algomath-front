@@ -13,6 +13,7 @@ import NotebookDetail from '@/pages/NotebookDetail/NotebookDetail'
 import Notebooks from '@/pages/Notebooks/Notebooks'
 import Profile from '@/pages/Profile/Profile'
 import TopicDetail from '@/pages/TopicDetail/TopicDetail'
+import TopicPdf from '@/pages/TopicPdf/TopicPdf'
 import CourseEditor from '@/pages/Admin/CourseEditor/CourseEditor'
 import CourseList from '@/pages/Admin/CourseList/CourseList'
 import Dashboard from '@/pages/Admin/Dashboard/Dashboard'
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
       { path: '*', element: <NotFound /> },
     ],
   },
+  { path: 'cursos/:slug/:topicSlug/pdf', element: <TopicPdf /> },
   {
     element: <RequireAuth />,
     children: [

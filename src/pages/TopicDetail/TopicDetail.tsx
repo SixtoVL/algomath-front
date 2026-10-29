@@ -195,7 +195,15 @@ function recomputeProgress(
   }
 }
 
-function TopicSection({ section }: { section: ApiTopicSection }) {
+function TopicSection({
+  section,
+  annot,
+  loggedIn,
+}: {
+  section: ApiTopicSection
+  annot?: { courseSlug: string; topicSlug: string }
+  loggedIn?: boolean
+}) {
   const payload = section.payload as Record<string, unknown>
 
   if (section.kind === 'TEXT') {
@@ -259,7 +267,13 @@ function TopicSection({ section }: { section: ApiTopicSection }) {
     const title = (section.title ?? '').trim()
     return (
       <div className={styles.pdfWrap}>
-        <PdfViewer key={url} url={url} title={title || 'Documento del tema'} />
+        <PdfViewer
+          key={url}
+          url={url}
+          title={title || 'Documento del tema'}
+          annot={annot}
+          loggedIn={loggedIn}
+        />
       </div>
     )
   }
@@ -523,7 +537,11 @@ export default function TopicDetail() {
                     ) : null}
                   </header>
                   <div className={styles.sectionBody}>
-                    <TopicSection section={section} />
+                    <TopicSection
+                      section={section}
+                      annot={{ courseSlug: course.slug, topicSlug }}
+                      loggedIn={loggedIn}
+                    />
                   </div>
                 </article>
               ))}
@@ -535,7 +553,13 @@ export default function TopicDetail() {
             </div>
           ) : hasPdf && topic.pdf_url ? (
             <div className={styles.pdfWrap}>
-              <PdfViewer key={topic.pdf_url} url={topic.pdf_url} title={topic.title} />
+              <PdfViewer
+                key={topic.pdf_url}
+                url={topic.pdf_url}
+                title={topic.title}
+                annot={{ courseSlug: course.slug, topicSlug }}
+                loggedIn={loggedIn}
+              />
             </div>
           ) : (
             <CourseBody html={stripDuplicateHeading(topic.content_html ?? '', topic.title)} />

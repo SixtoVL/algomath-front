@@ -1,0 +1,27 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  background: #202124;
+}
+
+.state {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  max-width: 32rem;
+  margin: var(--space-12) auto;
+  padding: 0 var(--space-4);
+  text-align: center;
+}
+
+.status {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.lead {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

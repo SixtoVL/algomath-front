@@ -249,14 +249,18 @@
 
 .sections {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   width: 100%;
+  min-width: 0;
 }
 
 .sectionCard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   width: 100%;
+  min-width: 0;
   padding: var(--space-6);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -313,7 +317,9 @@
 
 .sectionBody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+  min-width: 0;
 }
 
 .figure {
@@ -459,6 +465,7 @@
 
 .pdfWrap {
   width: 100%;
+  min-width: 0;
 }
 
 .skeleton {
