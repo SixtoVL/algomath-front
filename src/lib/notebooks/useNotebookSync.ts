@@ -4,7 +4,7 @@ import { startNotebookSync } from './sync'
 
 export function useNotebookSync(): void {
   const session = useSession()
-  const userId = session.data?.user?.id
+  const userId = session.data?.user?.notebooks_enabled ? session.data.user.id : undefined
 
   useEffect(() => {
     if (!userId) return

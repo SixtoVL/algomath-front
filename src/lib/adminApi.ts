@@ -101,6 +101,7 @@ export interface AdminUser {
   role: 'ADMIN' | 'USER'
   status: 'ACTIVE' | 'DISABLED'
   plan: UserPlan
+  notebooks_enabled: boolean
   must_change_password: boolean
 }
 
@@ -287,6 +288,7 @@ export function createAdminUser(input: {
   name: string
   role: 'ADMIN' | 'USER'
   plan?: UserPlan
+  notebooks_enabled?: boolean
 }): Promise<{ user: AdminUser; tempPassword: string }> {
   return api.post('/api/users', input)
 }
@@ -301,6 +303,7 @@ export function updateUser(
     status?: 'ACTIVE' | 'DISABLED'
     role?: 'ADMIN' | 'USER'
     plan?: UserPlan
+    notebooks_enabled?: boolean
   },
 ): Promise<{ ok: boolean }> {
   return api.patch(`/api/users/${id}`, input)

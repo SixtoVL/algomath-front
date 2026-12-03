@@ -21,7 +21,11 @@ const memberNavItems = [
 export default function RootLayout() {
   const session = useSession()
   useNotebookSync()
-  const navItems = session.isSuccess ? memberNavItems : publicNavItems
+  const notebooksOn = session.data?.user.notebooks_enabled !== false
+  const baseNavItems = session.isSuccess ? memberNavItems : publicNavItems
+  const navItems = notebooksOn
+    ? baseNavItems
+    : baseNavItems.filter((item) => item.to !== '/cuadernos')
   return (
     <div className={styles.shell}>
       <header className={styles.header}>

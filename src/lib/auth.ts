@@ -9,6 +9,7 @@ export interface SessionUser {
   role: string
   must_change_password: boolean
   plan: 'MONTHLY' | 'SEMESTRAL' | 'ANNUAL' | null
+  notebooks_enabled: boolean
   status: 'ACTIVE' | 'DISABLED'
   created_at: string
 }

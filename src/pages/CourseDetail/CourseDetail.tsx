@@ -22,6 +22,7 @@ export default function CourseDetail() {
   const [courseNotebook, setCourseNotebook] = useState<Notebook | null>(null)
   const session = useSession()
   const loggedIn = Boolean(session.data?.user)
+  const notebooksOn = !session.data || session.data.user.notebooks_enabled
   const [progressOpen, setProgressOpen] = useState(false)
 
   useEffect(() => {
@@ -332,19 +333,21 @@ export default function CourseDetail() {
             </div>
           </div>
 
-          <div className={styles.card}>
-            <h2 className={styles.cardTitle}>Mi cuaderno</h2>
-            {courseNotebook ? (
-              <p className={styles.role}>{courseNotebook.pages.length} páginas en este curso</p>
-            ) : (
-              <p className={styles.role}>Apunta mientras lees cada tema.</p>
-            )}
-            <div className={styles.actions}>
-              <Button onClick={handleNotebook} variant="secondary" size="sm">
-                {courseNotebook ? 'Abrir mi cuaderno' : 'Crear cuaderno para este curso'}
-              </Button>
+          {notebooksOn ? (
+            <div className={styles.card}>
+              <h2 className={styles.cardTitle}>Mi cuaderno</h2>
+              {courseNotebook ? (
+                <p className={styles.role}>{courseNotebook.pages.length} páginas en este curso</p>
+              ) : (
+                <p className={styles.role}>Apunta mientras lees cada tema.</p>
+              )}
+              <div className={styles.actions}>
+                <Button onClick={handleNotebook} variant="secondary" size="sm">
+                  {courseNotebook ? 'Abrir mi cuaderno' : 'Crear cuaderno para este curso'}
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : null}
         </aside>
       </div>
     </div>

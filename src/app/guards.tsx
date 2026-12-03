@@ -48,3 +48,17 @@ export function RequireAdmin() {
 
   return <Outlet />
 }
+
+export function RequireNotebooks() {
+  const session = useSession()
+
+  if (session.isPending) {
+    return <p role="status">Verificando sesión…</p>
+  }
+
+  if (session.isError || !session.data.user.notebooks_enabled) {
+    return <Navigate to="/" replace />
+  }
+
+  return <Outlet />
+}

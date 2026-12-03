@@ -30,6 +30,7 @@ export default function Users() {
   const [newName, setNewName] = useState('')
   const [newRole, setNewRole] = useState<'ADMIN' | 'USER'>('USER')
   const [newPlan, setNewPlan] = useState<UserPlan>(null)
+  const [newNotebooks, setNewNotebooks] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
   const [formPending, setFormPending] = useState(false)
 
@@ -61,12 +62,14 @@ export default function Users() {
         name: newName.trim(),
         role: newRole,
         plan: newPlan,
+        notebooks_enabled: newNotebooks,
       })
       setCreatedInfo({ email: result.user.email, tempPassword: result.tempPassword })
       setNewEmail('')
       setNewName('')
       setNewRole('USER')
       setNewPlan(null)
+      setNewNotebooks(true)
       setFormOpen(false)
       refresh()
     } catch (error) {
@@ -124,6 +127,15 @@ export default function Users() {
   async function handlePlanChange(id: number, plan: UserPlan) {
     try {
       await updateUser(id, { plan })
+      refresh()
+    } catch {
+      /* el error se refleja al no cambiar la lista */
+    }
+  }
+
+  async function handleNotebooksChange(id: number, notebooksEnabled: boolean) {
+    try {
+      await updateUser(id, { notebooks_enabled: notebooksEnabled })
       refresh()
     } catch {
       /* el error se refleja al no cambiar la lista */
@@ -263,6 +275,17 @@ export default function Users() {
               <option value="ANNUAL">Anual ($1,250)</option>
             </select>
           </div>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="user-notebooks">
+              Cuadernos
+            </label>
+            <input
+              id="user-notebooks"
+              type="checkbox"
+              checked={newNotebooks}
+              onChange={(event) => setNewNotebooks(event.target.checked)}
+            />
+          </div>
           <Button variant="primary" size="sm" type="submit" disabled={formPending}>
             {formPending ? 'Creando…' : 'Crear usuario'}
           </Button>
@@ -311,6 +334,17 @@ export default function Users() {
                     <option value="MONTHLY">Mensual</option>
                     <option value="SEMESTRAL">Semestral</option>
                     <option value="ANNUAL">Anual</option>
+                  </select>
+                  <select
+                    className={`${styles.planSelect} ${user.notebooks_enabled ? styles.planSelectActive : ''}`}
+                    value={user.notebooks_enabled ? 'on' : 'off'}
+                    onChange={(event) =>
+                      void handleNotebooksChange(user.id, event.target.value === 'on')
+                    }
+                    aria-label={`Cuadernos de ${user.name}`}
+                  >
+                    <option value="on">Cuadernos: sí</option>
+                    <option value="off">Cuadernos: no</option>
                   </select>
                   <Button
                     variant="secondary"
