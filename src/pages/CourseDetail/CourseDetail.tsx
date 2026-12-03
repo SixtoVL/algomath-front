@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
 import CourseBody from '@/components/CourseBody/CourseBody'
 import CourseCard from '@/components/CourseCard/CourseCard'
@@ -18,7 +18,6 @@ import styles from './CourseDetail.module.css'
 
 export default function CourseDetail() {
   const { slug = '' } = useParams()
-  const navigate = useNavigate()
   const [courseNotebook, setCourseNotebook] = useState<Notebook | null>(null)
   const session = useSession()
   const loggedIn = Boolean(session.data?.user)
@@ -101,7 +100,7 @@ export default function CourseDetail() {
 
   async function handleNotebook() {
     const notebook = await ensureCourseNotebook(course.slug, course.title)
-    navigate(`/cuadernos/${notebook.id}`)
+    window.open(`/cuadernos/${notebook.id}`, '_blank', 'noopener')
   }
 
   return (
@@ -326,11 +325,6 @@ export default function CourseDetail() {
             <h2 className={styles.cardTitle}>Autor</h2>
             <p className={styles.author}>{portfolio.profile.name}</p>
             <p className={styles.role}>{portfolio.profile.role}</p>
-            <div className={styles.actions}>
-              <Button href="/about#contacto" variant="secondary" size="sm">
-                Hablemos
-              </Button>
-            </div>
           </div>
 
           {notebooksOn ? (
