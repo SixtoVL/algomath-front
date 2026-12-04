@@ -142,6 +142,15 @@ export default function Users() {
     }
   }
 
+  async function handleMaxDevicesChange(id: number, maxDevices: number) {
+    try {
+      await updateUser(id, { max_devices: maxDevices })
+      refresh()
+    } catch {
+      /* el error se refleja al no cambiar la lista */
+    }
+  }
+
   return (
     <div className={styles.page}>
       <AdminPageHeader
@@ -345,6 +354,20 @@ export default function Users() {
                   >
                     <option value="on">Cuadernos: sí</option>
                     <option value="off">Cuadernos: no</option>
+                  </select>
+                  <select
+                    className={`${styles.planSelect} ${user.max_devices !== 2 ? styles.planSelectActive : ''}`}
+                    value={user.max_devices}
+                    onChange={(event) =>
+                      void handleMaxDevicesChange(user.id, Number(event.target.value))
+                    }
+                    aria-label={`Dispositivos de ${user.name}`}
+                  >
+                    <option value={1}>Dispositivos: 1</option>
+                    <option value={2}>Dispositivos: 2</option>
+                    <option value={3}>Dispositivos: 3</option>
+                    <option value={4}>Dispositivos: 4</option>
+                    <option value={5}>Dispositivos: 5</option>
                   </select>
                   <Button
                     variant="secondary"

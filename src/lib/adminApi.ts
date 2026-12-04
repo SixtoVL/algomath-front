@@ -102,6 +102,7 @@ export interface AdminUser {
   status: 'ACTIVE' | 'DISABLED'
   plan: UserPlan
   notebooks_enabled: boolean
+  max_devices: number
   must_change_password: boolean
 }
 
@@ -304,6 +305,7 @@ export function updateUser(
     role?: 'ADMIN' | 'USER'
     plan?: UserPlan
     notebooks_enabled?: boolean
+    max_devices?: number
   },
 ): Promise<{ ok: boolean }> {
   return api.patch(`/api/users/${id}`, input)
