@@ -46,6 +46,7 @@ export interface CourseFilters {
   q?: string
   tag?: string
   page?: number
+  limit?: number
 }
 
 export const COURSES_PAGE_SIZE = 12
@@ -63,6 +64,9 @@ export function getCourses(filters: CourseFilters = {}): Promise<ApiCourseList> 
   }
   if (filters.page) {
     params.set('page', String(filters.page))
+  }
+  if (filters.limit) {
+    params.set('limit', String(filters.limit))
   }
   const query = params.toString()
   return api.get<ApiCourseList>(`/api/courses${query ? `?${query}` : ''}`)

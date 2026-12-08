@@ -14,7 +14,7 @@ export default function Home() {
     const { user } = session.data
     return (
       <div className={styles.page}>
-        <HomeMember name={user.name} role={user.role} />
+        <HomeMember user={user} />
       </div>
     )
   }
