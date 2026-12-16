@@ -88,3 +88,19 @@
   color: var(--color-accent);
   background: var(--color-accent-subtle);
 }
+
+@media (max-width: 47.99rem) {
+  .name,
+  .chevron {
+    display: none;
+  }
+
+  .toggle {
+    padding: var(--space-1);
+  }
+
+  .placeholder {
+    width: 2.5rem;
+    border-radius: var(--radius-full);
+  }
+}

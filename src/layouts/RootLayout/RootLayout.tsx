@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import UserMenu from '@/components/UserMenu/UserMenu'
 import { site } from '@/content/site'
@@ -21,21 +22,58 @@ const memberNavItems = [
 export default function RootLayout() {
   const session = useSession()
   useNotebookSync()
+  const location = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [currentPath, setCurrentPath] = useState(location.pathname)
+  const headerRef = useRef<HTMLElement>(null)
+
+  if (currentPath !== location.pathname) {
+    setCurrentPath(location.pathname)
+    setMenuOpen(false)
+  }
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
+    function handlePointerDown(event: PointerEvent) {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('pointerdown', handlePointerDown)
+    }
+  }, [menuOpen])
+
   const notebooksOn = session.data?.user.notebooks_enabled !== false
   const baseNavItems = session.isSuccess ? memberNavItems : publicNavItems
   const navItems = notebooksOn
     ? baseNavItems
     : baseNavItems.filter((item) => item.to !== '/cuadernos')
+
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
+      <header className={styles.header} ref={headerRef}>
         <div className={`${styles.container} ${styles.headerInner}`}>
           <Link to="/" className={styles.brand}>
             AlgomathNotebook
           </Link>
 
           <div className={styles.headerActions}>
-            <nav aria-label="Navegación principal">
+            <nav
+              id="site-nav"
+              aria-label="Navegación principal"
+              className={`${styles.nav} ${menuOpen ? styles.navOpen : ''}`}
+            >
               <ul className={styles.navList}>
                 {navItems.map((item) => (
                   <li key={item.to}>
@@ -47,16 +85,44 @@ export default function RootLayout() {
                           ? `${styles.navLink} ${styles.navLinkActive}`
                           : styles.navLink
                       }
+                      onClick={() => setMenuOpen(false)}
                     >
                       {item.label}
                     </NavLink>
                   </li>
                 ))}
               </ul>
+
+              <ThemeToggle />
             </nav>
 
-            <UserMenu />
-            <ThemeToggle />
+            <div className={styles.userSlot}>
+              <UserMenu />
+            </div>
+
+            <button
+              type="button"
+              className={styles.hamburger}
+              aria-expanded={menuOpen}
+              aria-controls="site-nav"
+              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+              onClick={() => setMenuOpen((value) => !value)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                {menuOpen ? (
+                  <path d="M6 6l12 12M18 6L6 18" />
+                ) : (
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                )}
+              </svg>
+            </button>
           </div>
         </div>
       </header>
@@ -78,7 +144,11 @@ export default function RootLayout() {
             <ul className={styles.footerNav}>
               {navItems.map((item) => (
                 <li key={item.to}>
-                  <Link to={item.to} className={styles.footerLink}>
+                  <Link
+                    to={item.to}
+                    className={styles.footerLink}
+                    onClick={() => setMenuOpen(false)}
+                  >
                     {item.label}
                   </Link>
                 </li>
