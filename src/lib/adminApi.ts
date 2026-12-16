@@ -357,6 +357,7 @@ export interface AdminFile {
   size: number
   created_at: string
   uploaded_by_name: string | null
+  locations: string[]
   in_use: boolean
 }
 
