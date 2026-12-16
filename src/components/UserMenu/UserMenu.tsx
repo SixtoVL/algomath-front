@@ -65,7 +65,21 @@ export default function UserMenu() {
         onClick={() => setOpen((value) => !value)}
       >
         <span className={styles.avatar} aria-hidden="true">
-          {initial}
+          {user.avatar ? (
+            <img
+              className={styles.avatarImg}
+              src={user.avatar}
+              alt=""
+              draggable={false}
+              onError={(event) => {
+                if (event.currentTarget.src !== `${window.location.origin}/avatar.svg`) {
+                  event.currentTarget.src = '/avatar.svg'
+                }
+              }}
+            />
+          ) : (
+            initial
+          )}
         </span>
         <span className={styles.name}>{user.name}</span>
         <span className={styles.chevron} aria-hidden="true">
