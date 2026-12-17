@@ -59,6 +59,25 @@ interface MarkdownPreviewProps {
   content: string
 }
 
+function normalizeMath(content: string): string {
+  let inFence = false
+  return content
+    .split('\n')
+    .map((line) => {
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence
+        return line
+      }
+      if (inFence) return line
+      return line
+        .replace(/\\\[/g, '$$')
+        .replace(/\\\]/g, '$$')
+        .replace(/\\\(/g, '$')
+        .replace(/\\\)/g, '$')
+    })
+    .join('\n')
+}
+
 export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
   return (
     <div className={styles.preview}>
@@ -74,7 +93,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           [rehypeSanitize, sanitizeSchema],
         ]}
       >
-        {content}
+        {normalizeMath(content)}
       </ReactMarkdown>
     </div>
   )

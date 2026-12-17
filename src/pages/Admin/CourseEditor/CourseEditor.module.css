@@ -45,7 +45,6 @@
 }
 
 .input,
-.textarea,
 .excerpt {
   width: 100%;
   padding: var(--space-3) var(--space-4);
@@ -55,18 +54,9 @@
 }
 
 .input:focus,
-.textarea:focus,
 .excerpt:focus {
   border-color: var(--color-accent);
   outline: none;
-}
-
-.textarea {
-  min-height: 24rem;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  line-height: 1.7;
-  resize: vertical;
 }
 
 .excerpt {
@@ -112,63 +102,6 @@
 
 .checkbox {
   accent-color: var(--color-accent);
-}
-
-.editorHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.count {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.toolbar {
-  display: flex;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-  padding: var(--space-2);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.tool {
-  min-width: 2.25rem;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition:
-    color var(--transition),
-    background-color var(--transition),
-    border-color var(--transition);
-}
-
-.tool:hover {
-  color: var(--color-accent);
-  background: var(--color-bg);
-  border-color: var(--color-border);
-}
-
-.split {
-  display: grid;
-  gap: var(--space-6);
-}
-
-.previewBox {
-  min-height: 24rem;
-  padding: var(--space-6);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 .status {
@@ -420,12 +353,6 @@
   }
 }
 
-@media (min-width: 64rem) {
-  .split {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 .sectionCard {
   display: grid;
   gap: var(--space-4);
@@ -471,7 +398,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-2);
-  align-items: center;
+  align-items: start;
 }
 
 .carouselList {

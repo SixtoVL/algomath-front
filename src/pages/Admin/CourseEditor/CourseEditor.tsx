@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useNavigate, useParams, useBlocker } from 'react-router'
 import AdminPageHeader from '@/components/AdminPageHeader/AdminPageHeader'
 import Button from '@/components/Button/Button'
 import CardMenu from '@/components/CardMenu/CardMenu'
+import MarkdownEditor from '@/components/MarkdownEditor/MarkdownEditor'
 import PhotoEditorDialog from '@/components/PhotoEditorDialog/PhotoEditorDialog'
 import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import { ApiError } from '@/lib/api'
@@ -40,10 +41,6 @@ import {
   type TopicSection,
 } from '@/lib/adminApi'
 import styles from './CourseEditor.module.css'
-
-const MarkdownPreview = lazy(
-  () => import('@/components/MarkdownPreview/MarkdownPreview'),
-)
 
 const VISIBILITY_OPTIONS: { value: CourseVisibility; label: string }[] = [
   { value: 'PUBLIC', label: 'Público' },
@@ -412,7 +409,6 @@ export default function CourseEditor() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const isNew = !slug || slug === 'nuevo'
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const hydratedSlug = useRef<string | null>(null)
 
   const [title, setTitle] = useState('')
@@ -666,29 +662,6 @@ export default function CourseEditor() {
     } else {
       setIntroContent(value)
     }
-  }
-
-  const wordCount = content
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length
-
-  function insertSnippet(before: string, after = '') {
-    const textarea = textareaRef.current
-    if (!textarea) {
-      setContent(content + before + after)
-      return
-    }
-    const { selectionStart, selectionEnd, value } = textarea
-    const selected = value.slice(selectionStart, selectionEnd)
-    const next =
-      value.slice(0, selectionStart) + before + selected + after + value.slice(selectionEnd)
-    setContent(next)
-    requestAnimationFrame(() => {
-      textarea.focus()
-      const cursor = selectionStart + before.length + selected.length + after.length
-      textarea.setSelectionRange(cursor, cursor)
-    })
   }
 
   function toggleTag(tag: string) {
@@ -1845,31 +1818,18 @@ export default function CourseEditor() {
 
                   {section.kind === 'TEXT' ? (
                     <div className={styles.field}>
-                      <label className={styles.label} htmlFor={`sec-md-${section.key}`}>
-                        Texto en Markdown
-                      </label>
-                      <textarea
+                      <MarkdownEditor
                         id={`sec-md-${section.key}`}
-                        className={styles.textarea}
+                        label="Texto en Markdown"
                         value={section.markdown}
-                        onChange={(event) =>
+                        onChange={(value) =>
                           patchSection(activeTopic.key, section.key, {
-                            markdown: event.target.value,
+                            markdown: value,
                           })
                         }
-                        spellCheck={false}
+                        variant="split"
                         rows={8}
                       />
-                      <p className={styles.label} aria-hidden="true">
-                        Vista previa
-                      </p>
-                      <div className={styles.previewBox}>
-                        <Suspense
-                          fallback={<p className={styles.status}>Cargando vista previa…</p>}
-                        >
-                          <MarkdownPreview content={section.markdown} />
-                        </Suspense>
-                      </div>
                     </div>
                   ) : null}
 
@@ -2115,35 +2075,31 @@ export default function CourseEditor() {
                       <span className={styles.label}>Preguntas</span>
                       {section.questions.map((question, questionIndex) => (
                         <div key={question.key} className={styles.quizItem}>
-                          <div className={styles.editorHead}>
-                            <label
-                              className={styles.label}
-                              htmlFor={`sec-q-${question.key}`}
-                            >
-                              Pregunta {questionIndex + 1}
-                            </label>
-                            {section.questions.length > 1 ? (
-                              <button
-                                type="button"
-                                className={styles.miniDanger}
-                                onClick={() =>
-                                  removeQuestion(activeTopic.key, section.key, question.key)
-                                }
-                              >
-                                Quitar
-                              </button>
-                            ) : null}
-                          </div>
-                          <input
+                          <MarkdownEditor
                             id={`sec-q-${question.key}`}
-                            className={styles.input}
+                            label={`Pregunta ${questionIndex + 1}`}
                             value={question.q}
-                            onChange={(event) =>
+                            onChange={(value) =>
                               patchQuestion(activeTopic.key, section.key, question.key, {
-                                q: event.target.value,
+                                q: value,
                               })
                             }
                             placeholder="¿…?"
+                            variant="compact"
+                            rows={3}
+                            action={
+                              section.questions.length > 1 ? (
+                                <button
+                                  type="button"
+                                  className={styles.miniDanger}
+                                  onClick={() =>
+                                    removeQuestion(activeTopic.key, section.key, question.key)
+                                  }
+                                >
+                                  Quitar
+                                </button>
+                              ) : null
+                            }
                           />
                           {question.options.map((option, optionIndex) => (
                             <div key={optionIndex} className={styles.optionRow}>
@@ -2158,20 +2114,22 @@ export default function CourseEditor() {
                                 }
                                 aria-label={`Opción correcta ${optionIndex + 1}`}
                               />
-                              <input
-                                className={styles.input}
+                              <MarkdownEditor
+                                label={`Opción ${optionIndex + 1}`}
                                 value={option}
-                                onChange={(event) =>
+                                onChange={(value) =>
                                   patchOption(
                                     activeTopic.key,
                                     section.key,
                                     question.key,
                                     optionIndex,
-                                    event.target.value,
+                                    value,
                                   )
                                 }
                                 placeholder={`Opción ${optionIndex + 1}`}
-                                aria-label={`Opción ${optionIndex + 1}`}
+                                variant="compact"
+                                rows={2}
+                                showCount={false}
                               />
                               {question.options.length > 2 ? (
                                 <button
@@ -2205,22 +2163,19 @@ export default function CourseEditor() {
                               </button>
                             ) : null}
                           </div>
-                          <label
-                            className={styles.label}
-                            htmlFor={`sec-exp-${question.key}`}
-                          >
-                            Explicación (opcional)
-                          </label>
-                          <input
+                          <MarkdownEditor
                             id={`sec-exp-${question.key}`}
-                            className={styles.input}
+                            label="Explicación (opcional)"
                             value={question.explanation}
-                            onChange={(event) =>
+                            onChange={(value) =>
                               patchQuestion(activeTopic.key, section.key, question.key, {
-                                explanation: event.target.value,
+                                explanation: value,
                               })
                             }
                             placeholder="Por qué esta respuesta"
+                            variant="compact"
+                            rows={2}
+                            showCount={false}
                           />
                         </div>
                       ))}
@@ -2270,42 +2225,14 @@ export default function CourseEditor() {
           {activeTopic.sections.length === 0 && hasLegacyContent(activeTopic) ? (
             <>
               <h2 className={styles.zoneTitle}>Contenido anterior</h2>
-              <div className={styles.split}>
-                <div className={styles.field}>
-                  <div className={styles.editorHead}>
-                    <label className={styles.label} htmlFor="editor-content">
-                      Markdown · {activeTopic.title || '(sin título)'}
-                    </label>
-                    <span className={styles.count}>{wordCount} palabras</span>
-                  </div>
-                  <div className={styles.toolbar} role="toolbar" aria-label="Insertar Markdown">
-                    <button type="button" className={styles.tool} onClick={() => insertSnippet('**', '**')} title="Negrita">B</button>
-                    <button type="button" className={styles.tool} onClick={() => insertSnippet('*', '*')} title="Itálica">I</button>
-                    <button type="button" className={styles.tool} onClick={() => insertSnippet('[', '](https://)')} title="Enlace">Link</button>
-                    <button type="button" className={styles.tool} onClick={() => insertSnippet('`', '`')} title="Código">{"</>"}</button>
-                    <button type="button" className={styles.tool} onClick={() => insertSnippet('\n```ts\n', '\n```\n')} title="Bloque de código">{"{ } "}</button>
-                    <button type="button" className={styles.tool} onClick={() => insertSnippet('$', '$')} title="Fórmula">∑</button>
-                  </div>
-                  <textarea
-                    id="editor-content"
-                    ref={textareaRef}
-                    className={styles.textarea}
-                    value={content}
-                    onChange={(event) => setContent(event.target.value)}
-                    spellCheck={false}
-                  />
-                </div>
-
-                <div className={styles.field}>
-                  <p className={styles.label} aria-hidden="true">
-                    Vista previa
-                  </p>
-                  <div className={styles.previewBox}>
-                    <Suspense fallback={<p className={styles.status}>Cargando vista previa…</p>}>
-                      <MarkdownPreview content={content} />
-                    </Suspense>
-                  </div>
-                </div>
+              <div className={styles.field}>
+                <MarkdownEditor
+                  id="editor-content"
+                  label={`Markdown · ${activeTopic.title || '(sin título)'}`}
+                  value={content}
+                  onChange={setContent}
+                  variant="split"
+                />
               </div>
             </>
           ) : null}
@@ -2313,42 +2240,14 @@ export default function CourseEditor() {
       ) : null}
 
       {!activeTopic ? (
-        <div className={styles.split}>
-          <div className={styles.field}>
-            <div className={styles.editorHead}>
-              <label className={styles.label} htmlFor="editor-content">
-                Markdown · Intro del curso
-              </label>
-              <span className={styles.count}>{wordCount} palabras</span>
-            </div>
-            <div className={styles.toolbar} role="toolbar" aria-label="Insertar Markdown">
-              <button type="button" className={styles.tool} onClick={() => insertSnippet('**', '**')} title="Negrita">B</button>
-              <button type="button" className={styles.tool} onClick={() => insertSnippet('*', '*')} title="Itálica">I</button>
-              <button type="button" className={styles.tool} onClick={() => insertSnippet('[', '](https://)')} title="Enlace">Link</button>
-              <button type="button" className={styles.tool} onClick={() => insertSnippet('`', '`')} title="Código">{"</>"}</button>
-              <button type="button" className={styles.tool} onClick={() => insertSnippet('\n```ts\n', '\n```\n')} title="Bloque de código">{"{ } "}</button>
-              <button type="button" className={styles.tool} onClick={() => insertSnippet('$', '$')} title="Fórmula">∑</button>
-            </div>
-            <textarea
-              id="editor-content"
-              ref={textareaRef}
-              className={styles.textarea}
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              spellCheck={false}
-            />
-          </div>
-
-          <div className={styles.field}>
-            <p className={styles.label} aria-hidden="true">
-              Vista previa
-            </p>
-            <div className={styles.previewBox}>
-              <Suspense fallback={<p className={styles.status}>Cargando vista previa…</p>}>
-                <MarkdownPreview content={content} />
-              </Suspense>
-            </div>
-          </div>
+        <div className={styles.field}>
+          <MarkdownEditor
+            id="editor-content"
+            label="Markdown · Intro del curso"
+            value={content}
+            onChange={setContent}
+            variant="split"
+          />
         </div>
       ) : null}
 

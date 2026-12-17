@@ -1,6 +1,10 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import Button from '@/components/Button/Button'
 import styles from './QuizPlayer.module.css'
+
+const MarkdownPreview = lazy(
+  () => import('@/components/MarkdownPreview/MarkdownPreview'),
+)
 
 export interface QuizPlayerQuestion {
   q: string
@@ -89,10 +93,14 @@ export default function QuizPlayer({ questions }: { questions: QuizPlayerQuestio
       ) : (
         <>
           <div className={styles.item}>
-            <p className={styles.question}>
+            <div className={styles.question}>
               <span className={styles.questionNumber}>{current + 1}.</span>
-              {question.q}
-            </p>
+              <div className={styles.questionBody}>
+                <Suspense fallback={<span>{question.q}</span>}>
+                  <MarkdownPreview content={question.q} />
+                </Suspense>
+              </div>
+            </div>
             <div className={styles.options} role="radiogroup" aria-label={question.q}>
               {question.options.map((option, optionIndex) => {
                 const picked = selected[current] === optionIndex
@@ -113,7 +121,11 @@ export default function QuizPlayer({ questions }: { questions: QuizPlayerQuestio
                     <span className={styles.optionLetter}>
                       {OPTION_LETTERS[optionIndex]}
                     </span>
-                    <span className={styles.optionText}>{option}</span>
+                    <div className={styles.optionText}>
+                      <Suspense fallback={<span>{option}</span>}>
+                        <MarkdownPreview content={option} />
+                      </Suspense>
+                    </div>
                     {revealed ? (
                       <span className={styles.optionMark} aria-hidden="true">
                         ✓
@@ -146,7 +158,11 @@ export default function QuizPlayer({ questions }: { questions: QuizPlayerQuestio
                   {isCorrect ? '¡Correcto!' : 'Incorrecto.'}
                 </p>
                 {question.explanation ? (
-                  <p className={styles.explanation}>{question.explanation}</p>
+                  <div className={styles.explanation}>
+                    <Suspense fallback={<span>{question.explanation}</span>}>
+                      <MarkdownPreview content={question.explanation} />
+                    </Suspense>
+                  </div>
                 ) : null}
               </div>
             )}

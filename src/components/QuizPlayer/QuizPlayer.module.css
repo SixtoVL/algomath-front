@@ -88,6 +88,27 @@
   font-family: var(--font-mono);
 }
 
+.questionBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.questionBody > div,
+.optionText > div,
+.explanation > div {
+  gap: var(--space-2);
+}
+
+.questionBody > div > p,
+.optionText > div > p,
+.explanation > div > p {
+  margin: 0;
+}
+
+.optionText :global(.katex-display) {
+  margin: 0;
+}
+
 .options {
   display: grid;
   gap: var(--space-2);

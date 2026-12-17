@@ -71,7 +71,11 @@ src/
 │   ├── PrevNext/           anterior/siguiente (detalle curso y tema)
 │   ├── PdfViewer/          visor PDF propio en canvas (sin toolbar nativa,
 │   │                     sin descarga; paginación + zoom)
-│   ├── MarkdownPreview/   pipeline Markdown+LaTeX+código (lazy, solo editor)
+│   ├── MarkdownPreview/   pipeline Markdown+LaTeX+código (lazy; editor y
+│   │                     quiz del alumno; normaliza \[ \] y \( \))
+│   ├── MarkdownEditor/    textarea md+LaTeX con toolbar agrupada (md | latex),
+│   │                     contador de palabras y preview (split o toggle
+│   │                     Escribir/Vista previa en modo compacto)
 │   ├── ThemeToggle/        sol/luna con persistencia
 │   └── Section/            sección con eyebrow + título
 │
