@@ -51,6 +51,7 @@ interface CarouselSlideView {
 function ImageCarousel({ slides }: { slides: CarouselSlideView[] }) {
   const [current, setCurrent] = useState(0)
   const trackRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   function handleScroll() {
     const track = trackRef.current
@@ -137,6 +138,22 @@ function ImageCarousel({ slides }: { slides: CarouselSlideView[] }) {
             </svg>
           </button>
         ) : null}
+        <button
+          type="button"
+          className={styles.carouselZoom}
+          onClick={() => dialogRef.current?.showModal()}
+          aria-label="Ver imagen en grande"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
       </div>
       {slides.length > 1 ? (
         <div className={styles.carouselDots}>
@@ -153,6 +170,67 @@ function ImageCarousel({ slides }: { slides: CarouselSlideView[] }) {
         </div>
       ) : null}
       {caption ? <figcaption className={styles.figcaption}>{caption}</figcaption> : null}
+      <dialog
+        ref={dialogRef}
+        className={styles.lightbox}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            dialogRef.current?.close()
+          }
+        }}
+      >
+        <div className={styles.lightboxBody}>
+          <img
+            className={styles.lightboxImg}
+            src={slides[current]?.url ?? ''}
+            alt={slides[current]?.caption || 'Imagen ampliada'}
+          />
+          {caption ? <p className={styles.lightboxCaption}>{caption}</p> : null}
+          <div className={styles.lightboxActions}>
+            <Button variant="secondary" size="sm" onClick={() => dialogRef.current?.close()}>
+              Cerrar
+            </Button>
+          </div>
+        </div>
+        {slides.length > 1 ? (
+          <>
+            <button
+              type="button"
+              className={`${styles.lightboxArrow} ${styles.lightboxArrowPrev}`}
+              onClick={() => goTo(current - 1)}
+              disabled={current === 0}
+              aria-label="Imagen anterior"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M15 6l-6 6 6 6"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`${styles.lightboxArrow} ${styles.lightboxArrowNext}`}
+              onClick={() => goTo(current + 1)}
+              disabled={current === slides.length - 1}
+              aria-label="Imagen siguiente"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M9 6l6 6-6 6"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </>
+        ) : null}
+      </dialog>
     </figure>
   )
 }
@@ -637,44 +715,50 @@ export default function TopicDetail() {
           ) : (
             <CourseBody html={stripDuplicateHeading(topic.content_html ?? '', topic.title)} />
           )}
-
-          <PrevNext prev={prev} next={next} basePath={`/cursos/${course.slug}`} />
         </div>
 
-        {sections.length > 0 ? (
-          <nav className={styles.toc} aria-label="Secciones del tema">
-            <p className={styles.tocTitle}>En este tema</p>
-            {loggedIn && topicProgress ? (
-              <p className={styles.tocCount}>
-                {topicProgress.completedSections} de {topicProgress.totalSections} completadas
-              </p>
-            ) : null}
-            <ul className={styles.tocList}>
-              {sections.map((section, index) => (
-                <li key={section.id}>
-                  <a
-                    href={`#section-${section.id}`}
-                    className={`${styles.tocItem} ${
-                      activeSectionId === section.id ? styles.tocItemOn : ''
-                    }`}
-                  >
-                    <span className={styles.tocNumber}>
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span className={styles.tocLabel}>
-                      {section.title || KIND_LABELS[section.kind]}
-                    </span>
-                    {completedIds.has(section.id) ? (
-                      <span className={styles.tocCheck} aria-label="Completada">
-                        ✓
+        <div className={styles.side}>
+          {sections.length > 0 ? (
+            <nav className={styles.toc} aria-label="Secciones del tema">
+              <p className={styles.tocTitle}>En este tema</p>
+              {loggedIn && topicProgress ? (
+                <p className={styles.tocCount}>
+                  {topicProgress.completedSections} de {topicProgress.totalSections} completadas
+                </p>
+              ) : null}
+              <ul className={styles.tocList}>
+                {sections.map((section, index) => (
+                  <li key={section.id}>
+                    <a
+                      href={`#section-${section.id}`}
+                      className={`${styles.tocItem} ${
+                        activeSectionId === section.id ? styles.tocItemOn : ''
+                      }`}
+                    >
+                      <span className={styles.tocNumber}>
+                        {String(index + 1).padStart(2, '0')}
                       </span>
-                    ) : null}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ) : null}
+                      <span className={styles.tocLabel}>
+                        {section.title || KIND_LABELS[section.kind]}
+                      </span>
+                      {completedIds.has(section.id) ? (
+                        <span className={styles.tocCheck} aria-label="Completada">
+                          ✓
+                        </span>
+                      ) : null}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+          <PrevNext
+            prev={prev}
+            next={next}
+            basePath={`/cursos/${course.slug}`}
+            compact
+          />
+        </div>
       </div>
     </div>
   )

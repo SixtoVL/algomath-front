@@ -10,15 +10,19 @@ interface PrevNextProps {
   prev?: NeighborLink | null
   next?: NeighborLink | null
   basePath?: string
+  compact?: boolean
 }
 
-export default function PrevNext({ prev, next, basePath = '/cursos' }: PrevNextProps) {
+export default function PrevNext({ prev, next, basePath = '/cursos', compact = false }: PrevNextProps) {
   if (!prev && !next) {
     return null
   }
 
   return (
-    <nav aria-label="Anterior y siguiente" className={styles.nav}>
+    <nav
+      aria-label="Anterior y siguiente"
+      className={compact ? `${styles.nav} ${styles.navCompact}` : styles.nav}
+    >
       {prev ? (
         <Link to={`${basePath}/${prev.slug}`} className={styles.link}>
           <span className={styles.direction}>← Anterior</span>
