@@ -17,6 +17,8 @@ import { getTopic } from '@/lib/coursesApi'
 import type { ApiTopicSection } from '@/lib/coursesApi'
 import {
   getCourseProgress,
+  getSectionAnswers,
+  saveSectionAnswers,
   setSectionCompleted,
   setTopicCompleted,
 } from '@/lib/progressApi'
@@ -211,6 +213,19 @@ function TopicSection({
   loggedIn?: boolean
 }) {
   const payload = section.payload as Record<string, unknown>
+  const queryClient = useQueryClient()
+  const attemptQuery = useQuery({
+    queryKey: ['section-answers', section.id],
+    queryFn: () => getSectionAnswers(section.id),
+    enabled: section.kind === 'EXAM' && Boolean(loggedIn),
+  })
+  const saveAnswerMutation = useMutation({
+    mutationFn: ({ answers, order }: { answers: (number | null)[]; order: number[] }) =>
+      saveSectionAnswers(section.id, answers, order),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['section-answers', section.id] })
+    },
+  })
 
   if (section.kind === 'TEXT') {
     const html = asText(payload.html).trim()
@@ -319,12 +334,22 @@ function TopicSection({
         ? payload.passScore
         : 60
     const shuffle = payload.shuffle === true
+    if (Boolean(loggedIn) && !attemptQuery.isError && attemptQuery.data === undefined) {
+      return null
+    }
+    const savedAttempt = attemptQuery.data?.attempt ?? null
     return (
       <ExamPlayer
         key={section.id}
         questions={questions}
         passScore={passScore}
         shuffle={shuffle}
+        savedAttempt={savedAttempt}
+        onSave={
+          loggedIn
+            ? (answers, order) => saveAnswerMutation.mutate({ answers, order })
+            : undefined
+        }
       />
     )
   }

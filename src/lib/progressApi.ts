@@ -22,6 +22,12 @@ export interface ApiProgressSummary {
   courses: { slug: string; percent: number }[]
 }
 
+export interface ExamAttempt {
+  answers: (number | null)[]
+  order?: number[] | null
+  updatedAt?: string
+}
+
 export function getCourseProgress(slug: string): Promise<ApiCourseProgress> {
   return api.get<ApiCourseProgress>(
     `/api/progress/courses/${encodeURIComponent(slug)}`,
@@ -38,4 +44,23 @@ export function setSectionCompleted(sectionId: number, completed: boolean): Prom
 
 export function setTopicCompleted(topicId: number, completed: boolean): Promise<null> {
   return api.put<null>(`/api/progress/topics/${topicId}`, { completed })
+}
+
+export function getSectionAnswers(
+  sectionId: number,
+): Promise<{ attempt: ExamAttempt | null }> {
+  return api.get<{ attempt: ExamAttempt | null }>(
+    `/api/progress/sections/${sectionId}/answers`,
+  )
+}
+
+export function saveSectionAnswers(
+  sectionId: number,
+  answers: (number | null)[],
+  order?: number[],
+): Promise<null> {
+  return api.put<null>(`/api/progress/sections/${sectionId}/answers`, {
+    answers,
+    order,
+  })
 }

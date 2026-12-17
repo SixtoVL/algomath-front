@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react'
 import Button from '@/components/Button/Button'
 import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog'
+import type { ExamAttempt } from '@/lib/progressApi'
 import styles from './ExamPlayer.module.css'
 
 const MarkdownPreview = lazy(
@@ -28,22 +29,62 @@ function buildOrder(count: number, shuffle: boolean): number[] {
   return order
 }
 
+function restoreAttempt(
+  attempt: ExamAttempt | null | undefined,
+  questions: ExamQuestion[],
+): { answers: (number | null)[]; order: number[] } | null {
+  if (!attempt || !Array.isArray(attempt.answers)) return null
+  if (questions.length === 0 || attempt.answers.length !== questions.length) return null
+  let order: number[]
+  if (Array.isArray(attempt.order)) {
+    if (attempt.order.length !== questions.length) return null
+    if (new Set(attempt.order).size !== questions.length) return null
+    if (!attempt.order.every((value) => Number.isInteger(value) && value < questions.length)) {
+      return null
+    }
+    order = [...attempt.order]
+  } else {
+    order = questions.map((_, index) => index)
+  }
+  const answers: (number | null)[] = []
+  for (const [index, value] of attempt.answers.entries()) {
+    if (value === null) {
+      answers.push(null)
+      continue
+    }
+    if (!Number.isInteger(value) || value < 0 || value >= questions[index].options.length) {
+      return null
+    }
+    answers.push(value)
+  }
+  return { answers, order }
+}
+
 export default function ExamPlayer({
   questions,
   passScore,
   shuffle,
+  savedAttempt,
+  onSave,
 }: {
   questions: ExamQuestion[]
   passScore: number
   shuffle: boolean
+  savedAttempt?: ExamAttempt | null
+  onSave?: (answers: (number | null)[], order: number[]) => void
 }) {
-  const [order, setOrder] = useState<number[]>(() => buildOrder(questions.length, shuffle))
-  const [answers, setAnswers] = useState<(number | null)[]>(() =>
-    questions.map(() => null),
+  const restored = restoreAttempt(savedAttempt, questions)
+  const [order, setOrder] = useState<number[]>(
+    () => restored?.order ?? buildOrder(questions.length, shuffle),
+  )
+  const [answers, setAnswers] = useState<(number | null)[]>(
+    () => restored?.answers ?? questions.map(() => null),
   )
   const [marked, setMarked] = useState<boolean[]>(() => questions.map(() => false))
   const [current, setCurrent] = useState(0)
-  const [phase, setPhase] = useState<'exam' | 'result' | 'review'>('exam')
+  const [phase, setPhase] = useState<'exam' | 'result' | 'review'>(
+    restored ? 'result' : 'exam',
+  )
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const originalIndex = order[current]
@@ -80,6 +121,7 @@ export default function ExamPlayer({
     setConfirmOpen(false)
     setCurrent(0)
     setPhase('result')
+    onSave?.(answers, order)
   }
 
   function startReview(index: number) {
