@@ -1,21 +1,26 @@
-import { Link } from 'react-router'
-import styles from './PrevNext.module.css'
+import { Link } from "react-router";
+import styles from "./PrevNext.module.css";
 
 export interface NeighborLink {
-  slug: string
-  title: string
+  slug: string;
+  title: string;
 }
 
 interface PrevNextProps {
-  prev?: NeighborLink | null
-  next?: NeighborLink | null
-  basePath?: string
-  compact?: boolean
+  prev?: NeighborLink | null;
+  next?: NeighborLink | null;
+  basePath?: string;
+  compact?: boolean;
 }
 
-export default function PrevNext({ prev, next, basePath = '/cursos', compact = false }: PrevNextProps) {
+export default function PrevNext({
+  prev,
+  next,
+  basePath = "/cursos",
+  compact = false,
+}: PrevNextProps) {
   if (!prev && !next) {
-    return null
+    return null;
   }
 
   return (
@@ -26,7 +31,7 @@ export default function PrevNext({ prev, next, basePath = '/cursos', compact = f
       {prev ? (
         <Link to={`${basePath}/${prev.slug}`} className={styles.link}>
           <span className={styles.direction}>← Anterior</span>
-          <span className={styles.title}>{prev.title}</span>
+          {/*<span className={styles.title}>{prev.title}</span>*/}
         </Link>
       ) : (
         <span />
@@ -37,11 +42,11 @@ export default function PrevNext({ prev, next, basePath = '/cursos', compact = f
           className={`${styles.link} ${styles.next}`}
         >
           <span className={styles.direction}>Siguiente →</span>
-          <span className={styles.title}>{next.title}</span>
+          {/*<span className={styles.title}>{next.title}</span>*/}
         </Link>
       ) : (
         <span />
       )}
     </nav>
-  )
+  );
 }
