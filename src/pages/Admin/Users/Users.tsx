@@ -8,17 +8,24 @@ import Button from '@/components/Button/Button'
 import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import { ApiError } from '@/lib/api'
 import { useSession } from '@/lib/auth'
-import {
-  createAdminUser,
-  getAdminUsers,
-  resetUserPassword,
-  updateUser,
-} from '@/lib/adminApi'
-import type { UserPlan } from '@/lib/adminApi'
+import { createAdminUser, getAdminUsers, PLAN_LABELS } from '@/lib/adminApi'
+import type { AdminUser, UserPlan } from '@/lib/adminApi'
+import EditUserDialog from './components/EditUserDialog/EditUserDialog'
 import styles from './Users.module.css'
 
 function copyToClipboard(text: string) {
   void navigator.clipboard?.writeText(text).catch(() => undefined)
+}
+
+function userMeta(user: AdminUser): string {
+  const plan = user.plan ? PLAN_LABELS[user.plan] : 'Sin plan'
+  return [
+    user.email,
+    user.role,
+    plan,
+    `Cuadernos ${user.notebooks_enabled ? 'sí' : 'no'}`,
+    `${user.max_devices} disp.`,
+  ].join(' · ')
 }
 
 export default function Users() {
@@ -33,6 +40,8 @@ export default function Users() {
   const [newNotebooks, setNewNotebooks] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
   const [formPending, setFormPending] = useState(false)
+
+  const [editingId, setEditingId] = useState<number | null>(null)
 
   const [createdInfo, setCreatedInfo] = useState<{
     email: string
@@ -81,75 +90,15 @@ export default function Users() {
     }
   }
 
-  async function handleToggleStatus(
-    id: number,
-    current: 'ACTIVE' | 'DISABLED',
-    email: string,
-  ) {
-    const message =
-      current === 'ACTIVE'
-        ? `¿Deshabilitar a ${email}? No podrá iniciar sesión y se cerrarán sus sesiones activas.`
-        : `¿Activar a ${email}? Podrá iniciar sesión de nuevo.`
-    if (!window.confirm(message)) return
-    try {
-      await updateUser(id, { status: current === 'ACTIVE' ? 'DISABLED' : 'ACTIVE' })
-      refresh()
-    } catch {
-      /* el error se refleja al no cambiar la lista */
-    }
+  function handleResetPassword(email: string, tempPassword: string) {
+    setResetInfo({ email, tempPassword })
+    setEditingId(null)
   }
 
-  async function handleResetPassword(id: number, email: string) {
-    if (
-      !window.confirm(
-        `¿Restablecer la contraseña de ${email}? Se generará una contraseña temporal y se cerrarán sus sesiones activas.`,
-      )
-    ) {
-      return
-    }
-    try {
-      const result = await resetUserPassword(id)
-      setResetInfo({ email, tempPassword: result.tempPassword })
-    } catch {
-      /* silencioso */
-    }
-  }
-
-  async function handleRoleChange(id: number, role: 'ADMIN' | 'USER') {
-    try {
-      await updateUser(id, { role })
-      refresh()
-    } catch {
-      /* el error se refleja al no cambiar la lista */
-    }
-  }
-
-  async function handlePlanChange(id: number, plan: UserPlan) {
-    try {
-      await updateUser(id, { plan })
-      refresh()
-    } catch {
-      /* el error se refleja al no cambiar la lista */
-    }
-  }
-
-  async function handleNotebooksChange(id: number, notebooksEnabled: boolean) {
-    try {
-      await updateUser(id, { notebooks_enabled: notebooksEnabled })
-      refresh()
-    } catch {
-      /* el error se refleja al no cambiar la lista */
-    }
-  }
-
-  async function handleMaxDevicesChange(id: number, maxDevices: number) {
-    try {
-      await updateUser(id, { max_devices: maxDevices })
-      refresh()
-    } catch {
-      /* el error se refleja al no cambiar la lista */
-    }
-  }
+  const editingUser =
+    editingId !== null && usersQuery.data
+      ? (usersQuery.data.find((user) => user.id === editingId) ?? null)
+      : null
 
   return (
     <div className={styles.page}>
@@ -313,77 +262,18 @@ export default function Users() {
             <AdminRow
               key={user.id}
               title={user.name}
-              meta={user.email}
+              meta={userMeta(user)}
               action={
                 <>
                   <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>
                     {user.status === 'ACTIVE' ? 'Activo' : 'Deshabilitado'}
                   </StatusBadge>
-                  <select
-                    className={`${styles.planSelect} ${user.role === 'ADMIN' ? styles.planSelectActive : ''}`}
-                    value={user.role}
-                    disabled={user.id === session.data?.user.id}
-                    onChange={(event) =>
-                      void handleRoleChange(user.id, event.target.value as 'ADMIN' | 'USER')
-                    }
-                    aria-label={`Rol de ${user.name}`}
-                  >
-                    <option value="USER">USER</option>
-                    <option value="ADMIN">ADMIN</option>
-                  </select>
-                  <select
-                    className={`${styles.planSelect} ${user.plan ? styles.planSelectActive : ''}`}
-                    value={user.plan ?? ''}
-                    onChange={(event) =>
-                      void handlePlanChange(user.id, (event.target.value || null) as UserPlan)
-                    }
-                    aria-label={`Plan de ${user.name}`}
-                  >
-                    <option value="">Sin plan</option>
-                    <option value="MONTHLY">Mensual</option>
-                    <option value="SEMESTRAL">Semestral</option>
-                    <option value="ANNUAL">Anual</option>
-                  </select>
-                  <select
-                    className={`${styles.planSelect} ${user.notebooks_enabled ? styles.planSelectActive : ''}`}
-                    value={user.notebooks_enabled ? 'on' : 'off'}
-                    onChange={(event) =>
-                      void handleNotebooksChange(user.id, event.target.value === 'on')
-                    }
-                    aria-label={`Cuadernos de ${user.name}`}
-                  >
-                    <option value="on">Cuadernos: sí</option>
-                    <option value="off">Cuadernos: no</option>
-                  </select>
-                  <select
-                    className={`${styles.planSelect} ${user.max_devices !== 2 ? styles.planSelectActive : ''}`}
-                    value={user.max_devices}
-                    onChange={(event) =>
-                      void handleMaxDevicesChange(user.id, Number(event.target.value))
-                    }
-                    aria-label={`Dispositivos de ${user.name}`}
-                  >
-                    <option value={1}>Dispositivos: 1</option>
-                    <option value={2}>Dispositivos: 2</option>
-                    <option value={3}>Dispositivos: 3</option>
-                    <option value={4}>Dispositivos: 4</option>
-                    <option value={5}>Dispositivos: 5</option>
-                  </select>
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => void handleResetPassword(user.id, user.email)}
+                    onClick={() => setEditingId(user.id)}
                   >
-                    Restablecer clave
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      void handleToggleStatus(user.id, user.status, user.email)
-                    }
-                  >
-                    {user.status === 'ACTIVE' ? 'Deshabilitar' : 'Activar'}
+                    Editar
                   </Button>
                 </>
               }
@@ -391,6 +281,16 @@ export default function Users() {
           ))}
         </ul>
       )}
+
+      {editingUser ? (
+        <EditUserDialog
+          key={editingUser.id}
+          user={editingUser}
+          isSelf={editingUser.id === session.data?.user.id}
+          onClose={() => setEditingId(null)}
+          onResetPassword={handleResetPassword}
+        />
+      ) : null}
     </div>
   )
 }
