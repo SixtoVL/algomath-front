@@ -116,6 +116,12 @@ interface DraftSlide {
   caption: string
 }
 
+interface DraftCard {
+  key: string
+  front: string
+  back: string
+}
+
 interface DraftSection {
   key: string
   id?: number
@@ -126,6 +132,9 @@ interface DraftSection {
   title: string
   questions: DraftQuestion[]
   slides: DraftSlide[]
+  cards: DraftCard[]
+  examPass: number
+  examShuffle: boolean
 }
 
 const SECTION_LABELS: Record<SectionKind, string> = {
@@ -135,6 +144,8 @@ const SECTION_LABELS: Record<SectionKind, string> = {
   PDF: 'PDF',
   QUIZ: 'Quiz',
   CAROUSEL: 'Carrusel',
+  FLASHCARD: 'Flashcards',
+  EXAM: 'Examen',
 }
 
 const CAROUSEL_MAX_SLIDES = 20
@@ -251,6 +262,9 @@ function toDraftSection(section: TopicSection): DraftSection {
     title?: unknown
     questions?: unknown
     images?: unknown
+    cards?: unknown
+    passScore?: unknown
+    shuffle?: unknown
   }
   const text = (value: unknown): string => (typeof value === 'string' ? value : '')
   const rawQuestions = Array.isArray(payload.questions)
@@ -258,6 +272,9 @@ function toDraftSection(section: TopicSection): DraftSection {
     : []
   const rawImages = Array.isArray(payload.images)
     ? (payload.images as { url?: unknown; caption?: unknown }[])
+    : []
+  const rawCards = Array.isArray(payload.cards)
+    ? (payload.cards as { front?: unknown; back?: unknown }[])
     : []
   return {
     key: `dbsec-${section.id}`,
@@ -282,6 +299,13 @@ function toDraftSection(section: TopicSection): DraftSection {
       url: text(image.url),
       caption: text(image.caption),
     })),
+    cards: rawCards.map((card) => ({
+      key: nextSectionKey(),
+      front: text(card.front),
+      back: text(card.back),
+    })),
+    examPass: typeof payload.passScore === 'number' ? payload.passScore : 60,
+    examShuffle: payload.shuffle === true,
   }
 }
 
@@ -294,11 +318,124 @@ function blankSection(kind: SectionKind): DraftSection {
     caption: '',
     title: '',
     questions:
-      kind === 'QUIZ'
+      kind === 'QUIZ' || kind === 'EXAM'
         ? [{ key: nextSectionKey(), q: '', options: ['', ''], answer: 0, explanation: '' }]
         : [],
     slides: [],
+    cards:
+      kind === 'FLASHCARD'
+        ? [{ key: nextSectionKey(), front: '', back: '' }]
+        : [],
+    examPass: 60,
+    examShuffle: false,
   }
+}
+
+function QuestionsField({
+  questions,
+  max,
+  onPatchQuestion,
+  onPatchOption,
+  onAddOption,
+  onRemoveOption,
+  onAddQuestion,
+  onRemoveQuestion,
+}: {
+  questions: DraftQuestion[]
+  max: number
+  onPatchQuestion: (questionKey: string, patch: Partial<DraftQuestion>) => void
+  onPatchOption: (questionKey: string, optionIndex: number, value: string) => void
+  onAddOption: (questionKey: string) => void
+  onRemoveOption: (questionKey: string, optionIndex: number) => void
+  onAddQuestion: () => void
+  onRemoveQuestion: (questionKey: string) => void
+}) {
+  return (
+    <>
+      {questions.map((question, questionIndex) => (
+        <div key={question.key} className={styles.quizItem}>
+          <MarkdownEditor
+            id={`sec-q-${question.key}`}
+            label={`Pregunta ${questionIndex + 1}`}
+            value={question.q}
+            onChange={(value) => onPatchQuestion(question.key, { q: value })}
+            placeholder="¿…?"
+            variant="compact"
+            rows={3}
+            action={
+              questions.length > 1 ? (
+                <button
+                  type="button"
+                  className={styles.miniDanger}
+                  onClick={() => onRemoveQuestion(question.key)}
+                >
+                  Quitar
+                </button>
+              ) : null
+            }
+          />
+          {question.options.map((option, optionIndex) => (
+            <div key={optionIndex} className={styles.optionRow}>
+              <input
+                type="radio"
+                name={`answer-${question.key}`}
+                checked={question.answer === optionIndex}
+                onChange={() => onPatchQuestion(question.key, { answer: optionIndex })}
+                aria-label={`Opción correcta ${optionIndex + 1}`}
+              />
+              <MarkdownEditor
+                label={`Opción ${optionIndex + 1}`}
+                value={option}
+                onChange={(value) => onPatchOption(question.key, optionIndex, value)}
+                placeholder={`Opción ${optionIndex + 1}`}
+                variant="compact"
+                rows={2}
+                showCount={false}
+              />
+              {question.options.length > 2 ? (
+                <button
+                  type="button"
+                  className={styles.miniDanger}
+                  onClick={() => onRemoveOption(question.key, optionIndex)}
+                  title="Quitar opción"
+                >
+                  ✕
+                </button>
+              ) : null}
+            </div>
+          ))}
+          <div className={styles.topicActions}>
+            {question.options.length < 5 ? (
+              <button
+                type="button"
+                className={styles.mini}
+                onClick={() => onAddOption(question.key)}
+              >
+                + Opción
+              </button>
+            ) : null}
+          </div>
+          <MarkdownEditor
+            id={`sec-exp-${question.key}`}
+            label="Explicación (opcional)"
+            value={question.explanation}
+            onChange={(value) => onPatchQuestion(question.key, { explanation: value })}
+            placeholder="Por qué esta respuesta"
+            variant="compact"
+            rows={2}
+            showCount={false}
+          />
+        </div>
+      ))}
+      {questions.length < max ? (
+        <div className={styles.topicActions}>
+          <button type="button" className={styles.mini} onClick={onAddQuestion}>
+            + Pregunta
+          </button>
+        </div>
+      ) : null}
+    </>
+  )
 }
 
 // Serialización estable de todo el formulario para detectar "suciedad":
@@ -354,6 +491,9 @@ function snapshot(input: SnapshotInput): string {
           answer: question.answer,
           explanation: question.explanation,
         })),
+        cards: section.cards.map((card) => ({ front: card.front, back: card.back })),
+        examPass: section.examPass,
+        examShuffle: section.examShuffle,
       })),
     })),
   })
@@ -392,6 +532,28 @@ function sectionPayload(section: DraftSection): SectionInput {
             url: slide.url,
             caption: slide.caption.trim() || undefined,
           })),
+      }
+    case 'FLASHCARD':
+      return {
+        kind: 'FLASHCARD',
+        title,
+        cards: section.cards.map((card) => ({
+          front: card.front.trim(),
+          back: card.back.trim(),
+        })),
+      }
+    case 'EXAM':
+      return {
+        kind: 'EXAM',
+        title,
+        questions: section.questions.map((question) => ({
+          q: question.q,
+          options: question.options,
+          answer: question.answer,
+          explanation: question.explanation || undefined,
+        })),
+        passScore: section.examPass,
+        shuffle: section.examShuffle,
       }
   }
 }
@@ -837,14 +999,14 @@ export default function CourseEditor() {
     )
   }
 
-  function addQuestion(topicKey: string, sectionKey: string) {
+  function addQuestion(topicKey: string, sectionKey: string, max: number) {
     setTopics((current) =>
       current.map((topic) =>
         topic.key === topicKey
           ? {
               ...topic,
               sections: topic.sections.map((section) =>
-                section.key === sectionKey && section.questions.length < 10
+                section.key === sectionKey && section.questions.length < max
                   ? {
                       ...section,
                       questions: [
@@ -975,6 +1137,70 @@ export default function CourseEditor() {
     )
   }
 
+  function patchCard(
+    topicKey: string,
+    sectionKey: string,
+    cardKey: string,
+    patch: Partial<DraftCard>,
+  ) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey
+                  ? {
+                      ...section,
+                      cards: section.cards.map((card) =>
+                        card.key === cardKey ? { ...card, ...patch } : card,
+                      ),
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function addCard(topicKey: string, sectionKey: string) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey && section.cards.length < 50
+                  ? {
+                      ...section,
+                      cards: [...section.cards, { key: nextSectionKey(), front: '', back: '' }],
+                    }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
+  function removeCard(topicKey: string, sectionKey: string, cardKey: string) {
+    setTopics((current) =>
+      current.map((topic) =>
+        topic.key === topicKey
+          ? {
+              ...topic,
+              sections: topic.sections.map((section) =>
+                section.key === sectionKey && section.cards.length > 1
+                  ? { ...section, cards: section.cards.filter((card) => card.key !== cardKey) }
+                  : section,
+              ),
+            }
+          : topic,
+      ),
+    )
+  }
+
   // Contenido legacy (anterior a secciones): texto con algo más que el
   // placeholder. Si el tema ya tiene secciones, el legacy queda inerte.
   function hasLegacyContent(topic: DraftTopic): boolean {
@@ -1026,6 +1252,38 @@ export default function CourseEditor() {
               if (!slide.url.trim()) {
                 return `${label}, imagen ${sIndex + 1}: sube la imagen o quítala.`
               }
+            }
+            break
+          }
+          case 'FLASHCARD': {
+            if (section.cards.length === 0) {
+              return `${label}: agrega al menos una tarjeta o quítala.`
+            }
+            for (const [cIndex, card] of section.cards.entries()) {
+              if (!card.front.trim()) {
+                return `${label}, tarjeta ${cIndex + 1}: escribe el frente.`
+              }
+              if (!card.back.trim()) {
+                return `${label}, tarjeta ${cIndex + 1}: escribe el reverso.`
+              }
+            }
+            break
+          }
+          case 'EXAM': {
+            if (section.questions.length === 0) return `${label}: agrega al menos una pregunta.`
+            for (const [qIndex, question] of section.questions.entries()) {
+              if (!question.q.trim()) {
+                return `${label}, pregunta ${qIndex + 1}: escribe el enunciado.`
+              }
+              if (question.options.some((option) => !option.trim())) {
+                return `${label}, pregunta ${qIndex + 1}: completa todas las opciones.`
+              }
+              if (question.answer < 0 || question.answer >= question.options.length) {
+                return `${label}, pregunta ${qIndex + 1}: marca la opción correcta.`
+              }
+            }
+            if (!Number.isInteger(section.examPass) || section.examPass < 0 || section.examPass > 100) {
+              return `${label}: el umbral de aprobado debe estar entre 0 y 100.`
             }
             break
           }
@@ -1750,10 +2008,37 @@ export default function CourseEditor() {
           </div>
 
           <h2 className={styles.zoneTitle}>Secciones del tema</h2>
+          <div className={styles.sectionAddRow}>
+            <CardMenu
+              label="Agregar sección"
+              triggerLabel="+ Agregar sección"
+              triggerDisabled={pending}
+              items={[
+                { id: 'TEXT', label: 'Texto' },
+                { id: 'IMAGE', label: 'Imagen' },
+                { id: 'VIDEO', label: 'Video' },
+                { id: 'PDF', label: 'PDF' },
+                { id: 'QUIZ', label: 'Quiz' },
+                { id: 'CAROUSEL', label: 'Carrusel de imágenes' },
+                { id: 'FLASHCARD', label: 'Flashcards' },
+                { id: 'EXAM', label: 'Examen' },
+              ]}
+              onSelect={(id) => addSection(activeTopic.key, id as SectionKind)}
+            />
+            {activeTopic.sections.length === 0 && hasLegacyContent(activeTopic) ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => convertToSections(activeTopic.key)}
+              >
+                Convertir contenido a secciones
+              </Button>
+            ) : null}
+          </div>
           {activeTopic.sections.length === 0 ? (
             <p className={styles.status}>
-              Aún no hay secciones. Agrega la primera abajo: texto, imagen, video, PDF, quiz o
-              carrusel.
+              Aún no hay secciones. Agrega la primera con «+ Agregar sección»: texto, imagen,
+              video, PDF, quiz, carrusel, flashcards o examen.
             </p>
           ) : null}
           {activeTopic.sections.length > 0 ? (
@@ -2073,27 +2358,138 @@ export default function CourseEditor() {
                   {section.kind === 'QUIZ' ? (
                     <div className={styles.field}>
                       <span className={styles.label}>Preguntas</span>
-                      {section.questions.map((question, questionIndex) => (
-                        <div key={question.key} className={styles.quizItem}>
+                      <QuestionsField
+                        questions={section.questions}
+                        max={10}
+                        onPatchQuestion={(questionKey, patch) =>
+                          patchQuestion(activeTopic.key, section.key, questionKey, patch)
+                        }
+                        onPatchOption={(questionKey, optionIndex, value) =>
+                          patchOption(
+                            activeTopic.key,
+                            section.key,
+                            questionKey,
+                            optionIndex,
+                            value,
+                          )
+                        }
+                        onAddOption={(questionKey) =>
+                          addOption(activeTopic.key, section.key, questionKey)
+                        }
+                        onRemoveOption={(questionKey, optionIndex) =>
+                          removeOption(
+                            activeTopic.key,
+                            section.key,
+                            questionKey,
+                            optionIndex,
+                          )
+                        }
+                        onAddQuestion={() => addQuestion(activeTopic.key, section.key, 10)}
+                        onRemoveQuestion={(questionKey) =>
+                          removeQuestion(activeTopic.key, section.key, questionKey)
+                        }
+                      />
+                    </div>
+                  ) : null}
+
+                  {section.kind === 'EXAM' ? (
+                    <>
+                      <div className={styles.field}>
+                        <span className={styles.label}>Preguntas</span>
+                        <QuestionsField
+                          questions={section.questions}
+                          max={30}
+                          onPatchQuestion={(questionKey, patch) =>
+                            patchQuestion(activeTopic.key, section.key, questionKey, patch)
+                          }
+                          onPatchOption={(questionKey, optionIndex, value) =>
+                            patchOption(
+                              activeTopic.key,
+                              section.key,
+                              questionKey,
+                              optionIndex,
+                              value,
+                            )
+                          }
+                          onAddOption={(questionKey) =>
+                            addOption(activeTopic.key, section.key, questionKey)
+                          }
+                          onRemoveOption={(questionKey, optionIndex) =>
+                            removeOption(
+                              activeTopic.key,
+                              section.key,
+                              questionKey,
+                              optionIndex,
+                            )
+                          }
+                          onAddQuestion={() => addQuestion(activeTopic.key, section.key, 30)}
+                          onRemoveQuestion={(questionKey) =>
+                            removeQuestion(activeTopic.key, section.key, questionKey)
+                          }
+                        />
+                      </div>
+                      <div className={styles.field}>
+                        <span className={styles.label}>Configuración del examen</span>
+                        <div className={styles.configRow}>
+                          <label className={styles.inlineLabel}>
+                            Umbral de aprobado
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={section.examPass}
+                              onChange={(event) => {
+                                const next = Number(event.target.value)
+                                patchSection(activeTopic.key, section.key, {
+                                  examPass: Number.isFinite(next)
+                                    ? Math.max(0, Math.min(100, Math.round(next)))
+                                    : 0,
+                                })
+                              }}
+                            />
+                            %
+                          </label>
+                          <label className={styles.inlineLabel}>
+                            <input
+                              type="checkbox"
+                              checked={section.examShuffle}
+                              onChange={(event) =>
+                                patchSection(activeTopic.key, section.key, {
+                                  examShuffle: event.target.checked,
+                                })
+                              }
+                            />
+                            Mezclar preguntas
+                          </label>
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+
+                  {section.kind === 'FLASHCARD' ? (
+                    <div className={styles.field}>
+                      <span className={styles.label}>Tarjetas</span>
+                      {section.cards.map((card, cardIndex) => (
+                        <div key={card.key} className={styles.quizItem}>
                           <MarkdownEditor
-                            id={`sec-q-${question.key}`}
-                            label={`Pregunta ${questionIndex + 1}`}
-                            value={question.q}
+                            id={`sec-card-f-${card.key}`}
+                            label={`Frente ${cardIndex + 1}`}
+                            value={card.front}
                             onChange={(value) =>
-                              patchQuestion(activeTopic.key, section.key, question.key, {
-                                q: value,
+                              patchCard(activeTopic.key, section.key, card.key, {
+                                front: value,
                               })
                             }
-                            placeholder="¿…?"
+                            placeholder="Concepto, pregunta o término"
                             variant="compact"
-                            rows={3}
+                            rows={2}
                             action={
-                              section.questions.length > 1 ? (
+                              section.cards.length > 1 ? (
                                 <button
                                   type="button"
                                   className={styles.miniDanger}
                                   onClick={() =>
-                                    removeQuestion(activeTopic.key, section.key, question.key)
+                                    removeCard(activeTopic.key, section.key, card.key)
                                   }
                                 >
                                   Quitar
@@ -2101,92 +2497,30 @@ export default function CourseEditor() {
                               ) : null
                             }
                           />
-                          {question.options.map((option, optionIndex) => (
-                            <div key={optionIndex} className={styles.optionRow}>
-                              <input
-                                type="radio"
-                                name={`answer-${question.key}`}
-                                checked={question.answer === optionIndex}
-                                onChange={() =>
-                                  patchQuestion(activeTopic.key, section.key, question.key, {
-                                    answer: optionIndex,
-                                  })
-                                }
-                                aria-label={`Opción correcta ${optionIndex + 1}`}
-                              />
-                              <MarkdownEditor
-                                label={`Opción ${optionIndex + 1}`}
-                                value={option}
-                                onChange={(value) =>
-                                  patchOption(
-                                    activeTopic.key,
-                                    section.key,
-                                    question.key,
-                                    optionIndex,
-                                    value,
-                                  )
-                                }
-                                placeholder={`Opción ${optionIndex + 1}`}
-                                variant="compact"
-                                rows={2}
-                                showCount={false}
-                              />
-                              {question.options.length > 2 ? (
-                                <button
-                                  type="button"
-                                  className={styles.miniDanger}
-                                  onClick={() =>
-                                    removeOption(
-                                      activeTopic.key,
-                                      section.key,
-                                      question.key,
-                                      optionIndex,
-                                    )
-                                  }
-                                  title="Quitar opción"
-                                >
-                                  ✕
-                                </button>
-                              ) : null}
-                            </div>
-                          ))}
-                          <div className={styles.topicActions}>
-                            {question.options.length < 5 ? (
-                              <button
-                                type="button"
-                                className={styles.mini}
-                                onClick={() =>
-                                  addOption(activeTopic.key, section.key, question.key)
-                                }
-                              >
-                                + Opción
-                              </button>
-                            ) : null}
-                          </div>
                           <MarkdownEditor
-                            id={`sec-exp-${question.key}`}
-                            label="Explicación (opcional)"
-                            value={question.explanation}
+                            id={`sec-card-b-${card.key}`}
+                            label={`Reverso ${cardIndex + 1}`}
+                            value={card.back}
                             onChange={(value) =>
-                              patchQuestion(activeTopic.key, section.key, question.key, {
-                                explanation: value,
+                              patchCard(activeTopic.key, section.key, card.key, {
+                                back: value,
                               })
                             }
-                            placeholder="Por qué esta respuesta"
+                            placeholder="Definición, respuesta o nota"
                             variant="compact"
                             rows={2}
                             showCount={false}
                           />
                         </div>
                       ))}
-                      {section.questions.length < 10 ? (
+                      {section.cards.length < 50 ? (
                         <div className={styles.topicActions}>
                           <button
                             type="button"
                             className={styles.mini}
-                            onClick={() => addQuestion(activeTopic.key, section.key)}
+                            onClick={() => addCard(activeTopic.key, section.key)}
                           >
-                            + Pregunta
+                            + Tarjeta
                           </button>
                         </div>
                       ) : null}
@@ -2196,31 +2530,6 @@ export default function CourseEditor() {
               ))}
             </ul>
           ) : null}
-          <div className={styles.topicActions}>
-            <CardMenu
-              label="Agregar sección"
-              triggerLabel="+ Agregar sección"
-              triggerDisabled={pending}
-              items={[
-                { id: 'TEXT', label: 'Texto' },
-                { id: 'IMAGE', label: 'Imagen' },
-                { id: 'VIDEO', label: 'Video' },
-                { id: 'PDF', label: 'PDF' },
-                { id: 'QUIZ', label: 'Quiz' },
-                { id: 'CAROUSEL', label: 'Carrusel de imágenes' },
-              ]}
-              onSelect={(id) => addSection(activeTopic.key, id as SectionKind)}
-            />
-            {activeTopic.sections.length === 0 && hasLegacyContent(activeTopic) ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => convertToSections(activeTopic.key)}
-              >
-                Convertir contenido a secciones
-              </Button>
-            ) : null}
-          </div>
 
           {activeTopic.sections.length === 0 && hasLegacyContent(activeTopic) ? (
             <>

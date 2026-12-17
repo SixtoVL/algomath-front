@@ -3,6 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import Button from '@/components/Button/Button'
 import CourseBody from '@/components/CourseBody/CourseBody'
+import ExamPlayer from '@/components/ExamPlayer/ExamPlayer'
+import type { ExamQuestion } from '@/components/ExamPlayer/ExamPlayer'
+import FlashcardPlayer from '@/components/FlashcardPlayer/FlashcardPlayer'
+import type { FlashcardCard } from '@/components/FlashcardPlayer/FlashcardPlayer'
 import PdfViewer from '@/components/PdfViewer/PdfViewer'
 import PrevNext from '@/components/PrevNext/PrevNext'
 import QuizPlayer from '@/components/QuizPlayer/QuizPlayer'
@@ -33,6 +37,8 @@ const KIND_LABELS: Record<ApiTopicSection['kind'], string> = {
   PDF: 'PDF',
   QUIZ: 'Quiz',
   CAROUSEL: 'Carrusel',
+  FLASHCARD: 'Flashcards',
+  EXAM: 'Examen',
 }
 
 interface CarouselSlideView {
@@ -291,6 +297,48 @@ function TopicSection({
     )
     if (questions.length === 0) return null
     return <QuizPlayer key={section.id} questions={questions} />
+  }
+
+  if (section.kind === 'EXAM') {
+    const raw = Array.isArray(payload.questions) ? payload.questions : []
+    const questions = (raw as ExamQuestion[]).filter(
+      (question) =>
+        typeof question?.q === 'string' &&
+        Array.isArray(question.options) &&
+        question.options.length >= 2 &&
+        typeof question.answer === 'number' &&
+        question.answer >= 0 &&
+        question.answer < question.options.length,
+    )
+    if (questions.length === 0) return null
+    const passScore =
+      typeof payload.passScore === 'number' &&
+      Number.isInteger(payload.passScore) &&
+      payload.passScore >= 0 &&
+      payload.passScore <= 100
+        ? payload.passScore
+        : 60
+    const shuffle = payload.shuffle === true
+    return (
+      <ExamPlayer
+        key={section.id}
+        questions={questions}
+        passScore={passScore}
+        shuffle={shuffle}
+      />
+    )
+  }
+
+  if (section.kind === 'FLASHCARD') {
+    const raw = Array.isArray(payload.cards) ? payload.cards : []
+    const cards = (raw as FlashcardCard[])
+      .map((card) => ({
+        front: typeof card?.front === 'string' ? card.front.trim() : '',
+        back: typeof card?.back === 'string' ? card.back.trim() : '',
+      }))
+      .filter((card) => card.front !== '' && card.back !== '')
+    if (cards.length === 0) return null
+    return <FlashcardPlayer key={section.id} cards={cards} />
   }
 
   return null

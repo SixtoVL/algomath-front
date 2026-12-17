@@ -97,7 +97,7 @@ export interface ApiTopicDetail {
 
 export interface ApiTopicSection {
   id: number
-  kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'QUIZ' | 'CAROUSEL'
+  kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'QUIZ' | 'CAROUSEL' | 'FLASHCARD' | 'EXAM'
   title?: string | null
   payload: Record<string, unknown>
 }
