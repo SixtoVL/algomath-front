@@ -92,6 +92,13 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           ],
           [rehypeSanitize, sanitizeSchema],
         ]}
+        components={{
+          table: (props) => (
+            <div className={styles.tableWrap}>
+              <table {...props} />
+            </div>
+          ),
+        }}
       >
         {normalizeMath(content)}
       </ReactMarkdown>

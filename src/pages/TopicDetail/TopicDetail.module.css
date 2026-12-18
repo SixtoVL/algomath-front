@@ -1,5 +1,6 @@
 .page {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-8);
   padding-bottom: var(--space-8);
 }
@@ -48,7 +49,8 @@
 }
 
 .layout {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
 }
 
@@ -59,8 +61,50 @@
   min-width: 0;
 }
 
+.sideNav {
+  min-width: 0;
+}
+
+.mobileNav {
+  display: none;
+}
+
+@media (max-width: 71.99rem) {
+  .side {
+    order: -1;
+    position: sticky;
+    top: 4rem;
+    z-index: 5;
+  }
+
+  .side:not(:has(.toc)) {
+    display: none;
+  }
+
+  .sideNav {
+    display: none;
+  }
+
+  .mobileNav {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-inline: calc(-1 * var(--container-padding));
+    padding: var(--space-2) var(--container-padding)
+      calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--color-bg);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .mobileNav nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 72rem) {
   .layout {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) 15rem;
     gap: var(--space-12);
     align-items: start;
@@ -140,6 +184,14 @@
 .tocCheck {
   color: var(--color-success);
   font-weight: 700;
+}
+
+@media (max-width: 71.99rem) {
+  .toc {
+    background: var(--color-bg);
+    padding-block: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+  }
 }
 
 @media (min-width: 72rem) {
@@ -278,6 +330,12 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   scroll-margin-top: 5.5rem;
+}
+
+@media (max-width: 71.99rem) {
+  .sectionCard {
+    scroll-margin-top: 7.5rem;
+  }
 }
 
 .sectionHead {

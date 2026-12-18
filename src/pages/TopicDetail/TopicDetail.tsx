@@ -752,6 +752,19 @@ export default function TopicDetail() {
               </ul>
             </nav>
           ) : null}
+          <div className={styles.sideNav}>
+            <PrevNext
+              prev={prev}
+              next={next}
+              basePath={`/cursos/${course.slug}`}
+              compact
+            />
+          </div>
+        </div>
+      </div>
+
+      {prev || next ? (
+        <div className={styles.mobileNav}>
           <PrevNext
             prev={prev}
             next={next}
@@ -759,7 +772,7 @@ export default function TopicDetail() {
             compact
           />
         </div>
-      </div>
+      ) : null}
     </div>
   )
 }

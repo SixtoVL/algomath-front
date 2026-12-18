@@ -120,6 +120,22 @@
   color: var(--color-accent);
 }
 
+.syllabusBody {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.syllabusArrow {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  transition: color var(--transition), transform var(--transition);
+}
+
+.syllabusLink:hover .syllabusArrow {
+  color: var(--color-accent);
+  transform: translateX(0.25rem);
+}
+
 .syllabusTitle {
   display: block;
   font-weight: 600;

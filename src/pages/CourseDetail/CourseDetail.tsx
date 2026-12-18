@@ -175,11 +175,14 @@ export default function CourseDetail() {
                       <span className={styles.syllabusNumber}>
                         {String(index + 1).padStart(2, '0')}
                       </span>
-                      <span>
+                      <span className={styles.syllabusBody}>
                         <span className={styles.syllabusTitle}>{topic.title}</span>
                         {topic.excerpt ? (
                           <span className={styles.syllabusExcerpt}>{topic.excerpt}</span>
                         ) : null}
+                      </span>
+                      <span className={styles.syllabusArrow} aria-hidden="true">
+                        →
                       </span>
                     </Link>
                   </li>

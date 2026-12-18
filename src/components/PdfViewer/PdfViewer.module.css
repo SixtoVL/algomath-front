@@ -392,7 +392,7 @@
   z-index: 4;
   display: grid;
   gap: var(--space-2);
-  width: 16rem;
+  width: min(16rem, calc(100vw - 2rem));
   padding: var(--space-3);
   background: #202124;
   border: 1px solid #5f6368;
@@ -410,7 +410,7 @@
 .pinPopover {
   position: absolute;
   z-index: 3;
-  max-width: 16rem;
+  max-width: min(16rem, calc(100vw - 2rem));
   padding: var(--space-3);
   padding-right: var(--space-6);
   background: #202124;
@@ -454,7 +454,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: 20rem;
+  width: min(20rem, 100%);
   padding: var(--space-4);
   overflow-y: auto;
   background: #1f1f1f;
@@ -490,7 +490,7 @@
   z-index: 10;
   display: grid;
   gap: var(--space-3);
-  width: 17rem;
+  width: min(17rem, calc(100vw - 2rem));
   padding: var(--space-4);
   background: #202124;
   border: 1px solid #5f6368;
