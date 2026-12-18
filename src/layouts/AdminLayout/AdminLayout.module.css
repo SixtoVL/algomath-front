@@ -1,12 +1,15 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   align-content: start;
   min-height: 100dvh;
+  overflow-x: clip;
 }
 
 .shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
   padding-inline: var(--container-padding);
   padding-bottom: var(--space-8);
