@@ -210,6 +210,7 @@
 
 .sectionAddRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-4);
@@ -230,8 +231,9 @@
 
 .topicRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -252,7 +254,7 @@
 }
 
 .topicTitle {
-  flex: 1;
+  flex: 1 1 10rem;
   min-width: 0;
   padding: var(--space-1) var(--space-2);
   font-weight: 600;
@@ -383,11 +385,21 @@
   .grid3 {
     display: grid;
     gap: var(--space-4);
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .topicAdd {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .topicSlug {
+    display: none;
+  }
+
+  .carouselThumb {
+    width: 4.5rem;
   }
 }
 
@@ -402,13 +414,15 @@
 
 .sectionHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 
 .sectionTitle {
   font-weight: 700;
-  flex: 1;
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 .sectionImage {

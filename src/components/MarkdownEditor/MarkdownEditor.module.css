@@ -1,6 +1,7 @@
 .root {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .head {

@@ -10,7 +10,7 @@ interface AdminRowProps {
 export default function AdminRow({ title, meta, action }: AdminRowProps) {
   return (
     <li className={styles.row}>
-      <div>
+      <div className={styles.body}>
         <p className={styles.title}>{title}</p>
         {meta ? <p className={styles.meta}>{meta}</p> : null}
       </div>
